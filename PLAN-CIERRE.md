@@ -1,25 +1,25 @@
-# Imperium 1.4.0 · Seguimiento del 18 de diciembre de 2026
+# Imperium 1.5.0 · Seguimiento del 18 de diciembre de 2026
 
 ## Decisiones
 
-- Se mantienen los tres guardados originales y se agrega Odisea en un cuarto espacio. Las partidas previas conservan la dificultad activa, precios ya pagados y resultados.
-- La victoria económica es opcional y requiere inversiones en el mundo actual. La victoria militar sigue siendo automática. Un mundo completado conserva su mapa, propiedades y producción mientras siga la campaña.
-- El juego sigue siendo individual y local. No usa Firebase, cuentas ni sincronización. El contacto público usa correo. No se publican números personales.
-- La interfaz 1.3.0 no puede mostrar notas antes de instalar. Al abrir 1.4.0 con partidas existentes se muestran las novedades. Los avisos posteriores incluyen notas acumuladas antes de confirmar.
-- Las copias contienen campañas y logros. No incluyen borradores, direcciones de contacto, preferencias de voz ni identificadores del dispositivo.
+- Se mantienen los cuatro guardados locales. Odisea usa una ruta de 40 mundos, con cambios automáticos de dificultad en los mundos 11, 21 y 31. Las campañas de un solo mundo mantienen el selector.
+- La victoria se registra por separado de la pantalla de resultado. Podés seguir jugando después de ganar, también en el mundo 40. La última base queda protegida tras ganar. La derrota antes de la victoria sigue cerrando la campaña.
+- La compra del transbordador y el despegue son dos acciones distintas. Se requiere una compra por trayecto. Al confirmar, el juego guarda el mapa, el efecto de la carta y los recursos juntos. Las batallas anteriores se cierran. Las propiedades siguen activas a precios locales.
+- Las campañas antiguas conservan los sectores, las inversiones, las estadísticas, los logros y los ataques pendientes. Se liquida el tiempo acumulado con las tarifas anteriores. Las copias nuevas usan la versión 2 del formato local. La importación sigue admitiendo la versión 1.
+- La narración de acciones e historias usa el sistema de voz del dispositivo. El botón "Leer" permite escuchar la pantalla a pedido. La música y los efectos conservan sus controles independientes.
+- Las crónicas y las cartas se distribuyen con la aplicación y su caché sin conexión. El juego no requiere cuentas ni servicios de sincronización.
 
-## Pruebas realizadas
+## Pruebas de la versión
 
-- Chromium mediante Playwright en servidor local. Se usaron perfiles descartables, vistas entre 320 y 1.200 px, orientación horizontal y reloj acelerado para simular producción. No se enviaron mensajes reales.
-- Las 16 combinaciones de campaña y dificultad alcanzaron la victoria militar. En Odisea se recorrieron 10, 20, 30 y 40 mundos con producción acumulada, combates, defensas y traspaso de activos. Se comprobó el guardado final al recargar.
-- Se comprobaron la victoria económica y su bloqueo con defensa pendiente, derrota, reasignación personalizada, precios, mejoras, alquileres y venta, mapas archivados y administración de colonias previas.
-- Se verificaron descarga de copia, cancelación, recuperación selectiva, restauración previa y rechazo de ocho archivos adulterados sin alterar las campañas.
-- Se ejecutó el control estático PWA. Se comprobó por decodificación el QR público y se probaron el portapapeles y el menú de compartir con funciones simuladas.
-- Se ensayó la actualización de 1.3.0 a 1.4.0 con tres partidas, una victoria y un edificio alquilado. En publicaciones locales de prueba se comprobó la posposición y el salto a una versión posterior con otra pendiente, la renovación del consentimiento, la consulta de notas offline y el rechazo de una publicación discordante o incompleta.
-- Se probaron la reapertura offline, la reproducción local de música, la detección de archivos faltantes, la reparación al reconectar y la conservación de cachés ajenas.
-- El ensayo reproducible de juego, copias y controles móviles está en [tests/imperium.cjs](tests/imperium.cjs).
+Ejecutá `python tools/release.py` y `node tests/imperium.cjs` con Playwright y Chromium. El navegador de prueba se puede indicar con la variable `IMPERIUM_CHROME`. Los perfiles de prueba son descartables.
 
-## Verificación pendiente en dispositivos físicos
+- Con un reloj simulado se completaron las 12 combinaciones de campaña individual y dificultad, además de los 40 mundos y los 39 viajes de Odisea. Se comprobaron las 18 cartas, los 40 capítulos, las 600 variantes locales y las tarifas por mundo.
+- Se probaron el bloqueo por falta de dinero, la compra única, la cancelación de un despegue, la recarga antes y después del viaje y los ingresos de colonias previas.
+- Se verificaron una ofensiva de la IA en inferioridad, la persistencia de la invasión, la defensa por diferencia, la derrota, la conquista tras una victoria económica y la administración después del final.
+- Se comprobaron los tamaños de pantalla entre 320 y 1.200 píxeles, la música, el lector con dos voces simuladas, los temas, el uso sin conexión y las copias, incluida la importación de una partida antigua de Extremo y el rechazo de archivos alterados.
+- En un servidor local se ensayó la actualización desde 1.4.0 con cuatro campañas y una compra antigua. Se probó la recuperación del archivo de historias al reconectar y una nueva apertura sin conexión.
 
-- Instalar y reabrir en Android y en iOS. Revisar el menú nativo de compartir, el traspaso de copias, voces disponibles, apertura del correo y comportamiento al suspender el dispositivo.
-- Observar el tiempo real de progreso en los últimos mundos. Las pruebas con reloj acelerado verifican las reglas y las cifras. El ritmo de juego requiere partidas reales.
+## Seguimiento
+
+- Revisar las voces reales, el comportamiento al suspender la aplicación y la instalación en Android y en iOS.
+- Contrastar los precios del transbordador con tiempos reales de ahorro de jugadores que elijan estrategias militares o económicas. El reloj acelerado permite probar las cuentas y las reglas.

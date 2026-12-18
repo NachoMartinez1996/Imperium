@@ -45,6 +45,8 @@ async function runSuite(){
   browser=await chromium.launch({executablePath:process.env.IMPERIUM_CHROME||undefined})
   await test(browser,url,economy)
   await test(browser,url,campaigns)
+  await test(browser,url,readingAndCombat)
+  await test(browser,url,legacySaves)
  }finally{
   await browser?.close()
   server.close()
@@ -103,14 +105,18 @@ async function economy(p,ctx,url){
  assert.ok(await p.locator('#email').isDisabled())
  await click('#contact [data-close]')
  await click('#changes')
- assert.ok((await p.locator('#historyList').textContent()).includes('1.0.1'))
+ await p.waitForFunction(()=>document.querySelector('#historyList').textContent.includes('1.0.1'))
  await click('#history [data-close]')
  await click('#newWorld')
+ await close()
  await p.waitForFunction(()=>loops.length&&loops[0].rms>.05)
  await click('#menu')
  await select(3)
- await click('#newLevels button:nth-child(2)')
+ assert.equal(await p.locator('#newLevels').count(),0)
+ await marks('Odisea')
  await click('#newWorld')
+ await marks('historia')
+ await close()
  await marks('map')
  assert.equal(await p.locator('.levelLink,button[onclick*="changeLevel"],#newLevels').count(),0)
  await click('nav button:nth-child(2)')
@@ -127,18 +133,18 @@ async function economy(p,ctx,url){
  await marks('army')
  await p.locator('#units').fill('8')
  await click('#recruitButton')
- assert.deepEqual(await p.evaluate(()=>[s.money,s.total,s.stats.onTroops]),[720,108,80])
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.total,s.stats.onTroops]),[744,108,56])
  await click('nav button:nth-child(3)')
  await click('[onclick="buy(0)"]')
  await click('[onclick="rent(0)"]')
  await click('.upgrade')
- assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.built,s.stats.upgraded,rate()]),[240,1,1,332])
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.built,s.stats.upgraded,rate()]),[360,1,1,320])
  await p.evaluate(()=>window.now+=60000)
  await click('.upgrade')
- assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.rents,s.stats.produced,rate()]),[272,120,212,392])
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.rents,s.stats.produced,rate()]),[440,108,212,374])
  await click('.sale')
  await click('#confirmSale')
- assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.sold,s.stats.sales,rate()]),[896,624,1,212])
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.sold,s.stats.sales,rate()]),[939,499,1,212])
  await p.evaluate(()=>{
    s.money=100000
    for(let i=0;i<8;i++)s.zones[i].owner=1
@@ -162,12 +168,34 @@ async function economy(p,ctx,url){
  await click('#menu')
  await p.reload()
  await click('#continueWorld')
- assert.ok(await p.locator('#advance').isVisible())
+ assert.ok(await p.locator('#purchaseShuttle').isDisabled())
+ await p.evaluate(()=>{buyShuttle();nextWorld()})
+ assert.equal(await p.evaluate(()=>stage(s)),1)
+ await click('#keepPlaying')
+ await click('nav button:nth-child(3)')
+ await click('[onclick="rent(0)"]')
+ await click('[onclick="rent(0)"]')
+ await p.evaluate(()=>{window.now+=300000})
+ await click('#showResult')
+ await p.waitForFunction(()=>!$('#purchaseShuttle').disabled)
+ await click('#purchaseShuttle')
+ await p.evaluate(()=>buyShuttle())
+ assert.equal(await p.evaluate(()=>s.stats.onTravel),100000)
+ await p.reload();await click('#continueWorld')
+ await click('#advance');await close()
+ assert.ok(await p.evaluate(()=>s.shuttle&&stage(s)===1))
+ await p.evaluate(()=>Math.random=()=>0)
  const stateBefore=await p.evaluate(()=>[s.workers,s.total,s.money,rate(),s.level,held(s)])
  await click('#advance')
+ await click('#confirmTravel')
+ await marks('carta')
+ await close()
+ stateBefore[2]+=8000
+ stateBefore[3]+=32
  const stateAfter=await p.evaluate(()=>[s.workers,s.total,s.money,rate(),s.level,held(s.past[0])])
- stateBefore[3]+=20
  assert.deepEqual(stateAfter,stateBefore)
+ await p.reload();await click('#continueWorld')
+ assert.equal(await p.evaluate(()=>s.money),stateAfter[2])
  assert.ok(await p.evaluate(()=>stage(s)===2&&geography(s)===1&&s.zones[0].name==='Vega'&&s.stats.recruits===8&&!eligible()))
  await click('nav button:nth-child(3)')
  await p.locator('#estateWorld').selectOption('0')
@@ -194,7 +222,13 @@ async function economy(p,ctx,url){
   d=>d.campaigns[3].stats.losses=-1,
   d=>d.campaigns[0].level=99,
   d=>d.campaigns[0].mode=3,
-  d=>d.version=2
+  d=>d.campaigns[3].arrival.delta=0,
+  d=>d.campaigns[3].arrival.id=99,
+  d=>d.campaigns[3].stats.onTravel=0,
+  d=>d.campaigns[3].past[0].number=5,
+  d=>d.campaigns[3].level=2,
+  d=>d.campaigns[3].shuttle=true,
+  d=>d.version=3
  ]){
   const invalid=JSON.parse(raw);change(invalid)
   await load(invalid)
@@ -208,9 +242,10 @@ async function economy(p,ctx,url){
  await click('#prefs [data-close]')
  await click('#menu')
  await click('#newWorld')
- await click('#newLevels button:nth-child(4)')
+ assert.equal(await p.locator('#newLevels').count(),0)
  await click('#confirmNew')
- assert.equal(await p.evaluate(()=>s.level),3)
+ await close()
+ assert.equal(await p.evaluate(()=>s.level),0)
  await click('#settings')
  await load(data)
  await p.locator('#importList input[value="3"]').check()
@@ -218,14 +253,14 @@ async function economy(p,ctx,url){
  await p.waitForFunction(()=>!playing)
  await p.reload()
  await click('#continueWorld')
- assert.ok(await p.evaluate(()=>s.past.length===1&&s.level===1&&s.past[0].zones[0].props[0].level===3))
+ assert.ok(await p.evaluate(()=>s.past.length===1&&s.level===0&&s.past[0].zones[0].props[0].level===3))
  assert.equal((await saves())[0],before[0])
  await click('#settings')
  await click('#previous')
  await p.locator('#importList input[value="3"]').check()
  await click('#confirmImport')
  await click('#continueWorld')
- assert.ok(await p.evaluate(()=>s.level===3&&s.past.length===0))
+ assert.ok(await p.evaluate(()=>s.level===0&&s.past.length===0))
  await p.evaluate(()=>{s.invasion={from:12,to:0,force:400};defend()})
  await close()
  assert.ok(await p.locator('.result.loss').isVisible())
@@ -248,10 +283,12 @@ async function campaigns(p,ctx,url){
    document.querySelector('#music').click()
    const runs=[]
    for(let i=0;i<4;i++)for(const m of [0,1,2,3]){
+     if(m===3&&i!==3)continue
      if(playing)home()
-     mode=m;newLevel=i;fresh()
-     expect(rules().unit===[7,10,14,20][i]&&propertyCost(0)===[240,300,390,510][i],'price')
-     const max=m===3?(i+1)*10:1
+     mode=m;newLevel=i;fresh();dialog.close()
+     const first=m===3?0:i
+     expect(rules().unit===[7,10,14,20][first]&&propertyCost(0)===[240,300,390,510][first],'price')
+     const max=m===3?40:1
      expect(limit(s)===max,'world count')
      const buySoldiers=amount=>{
        if(amount<=0)return
@@ -259,16 +296,29 @@ async function campaigns(p,ctx,url){
        if(missing>0)clock+=Math.ceil(missing/rate()*60000)+1
        recruit(amount)
      }
-     let prev=0
+     let prev=0,prices=[0,0,0,0,0,0],rentSum=0
+     const stories=new Set(),titles=new Set(),events=new Set()
+     const earn=amount=>{
+       if(amount>s.money){clock+=Math.ceil((amount-s.money)/rate()*60000)+1;settle()}
+     }
      for(let n=1;n<=max;n++){
        expect(stage(s)===n&&rules().base>prev&&planet(s),'scaling')
        expect(geography(s)===(m===3?Math.min(n-1,2):m),'map')
        prev=rules().base
        if(n===1){buySoldiers(2000);work(13)}
        if(m===3){
-         clock+=Math.ceil(5000/rate()*60000);settle()
+         const r=rules()
+         expect(s.level===Math.floor((n-1)/10),'level')
+         const current=[r.unit,propertyCost(0),rentUnit(0),r.shuttle,r.goal,r.rental]
+         expect(current.every((x,j)=>x>prices[j]),'progression')
+         prices=current
+         titles.add(chapter(s)[0])
+         for(let i=0;i<15;i++)stories.add(sectorStory(s,i))
+         expect(s.zones.every(z=>z.owner===1||z.d>0),'garrisons')
+         earn(3*propertyCost(0))
          sel=0;buy(0);rent(0);upgrade(0);upgrade(0)
          expect(s.zones[0].props[0]?.level===3,'level')
+         rentSum+=3*rentUnit(0)
        }
        while(!s.end&&s.worldMoves<22){
          if(s.invasion){
@@ -285,14 +335,29 @@ async function campaigns(p,ctx,url){
        }
        expect(s.outcome==='military'&&s.worldMoves===14,'win')
        expect(transit(s)===(n<max),'final')
-       expect(!!document.querySelector('#advance')===(n<max),'result view')
+       expect(!!document.querySelector('#purchaseShuttle')===(n<max),'result view')
        if(n<max){
+         keepPlaying();buySoldiers(15);showResult()
+         earn(rules().shuttle+1000)
+         const cost=rules().shuttle,balance=s.money
+         buyShuttle();buyShuttle()
+         expect(s.money===balance-cost&&s.shuttle,'shuttle')
          const before=[s.total,s.money,s.workers,s.moves,rentTotal(s)]
          clock+=60000
          const production=rate()
-         nextWorld()
-         expect(s.total===before[0]&&Math.abs(s.money-before[1]-production)<.001&&s.workers===before[2]&&s.moves===before[3]&&rentTotal(s.past.at(-1))===before[4],'transfer')
-         expect(revenue().rents===180*n&&revenue().sectors===15*n+1,'asset carry')
+         confirmTrip();nextWorld();dialog.close()
+         const e=s.arrival,type=flightCards[e.id][2]
+         events.add(e.id)
+         expect(e.delta!==0&&!s.shuttle&&stage(s)===n+1,'event')
+         expect(s.total===before[0]+(type==='army'?e.delta:0)&&Math.abs(s.money-before[1]-production-(type==='money'?e.delta:0))<.0001&&s.workers===before[2]&&s.moves===before[3]&&rentTotal(s.past.at(-1))===before[4],'transfer')
+         expect(revenue().rents===rentSum&&revenue().sectors===15*n+1,'asset carry')
+       }else{
+         if(m===3)expect(stories.size===600&&titles.size===40&&events.size===flightCards.length,'all stories and cards '+[stories.size,titles.size,events.size])
+         keepPlaying()
+         expect(!s.end&&victory(s)&&!transit(s)&&!document.querySelector('#advance'),'postgame')
+         earn(50000)
+         sel=1;buy(0);rent(0)
+         expect(s.zones[1].props[0]?.rent,'postgame management')
        }
        if(n%3===0)await new Promise(resolve=>setTimeout(resolve,0))
      }
@@ -300,7 +365,9 @@ async function campaigns(p,ctx,url){
    }
    return runs
  })
- assert.equal(res.length,16)
+ assert.equal(res.length,13)
+ assert.ok(res.at(-1)[5]>0)
+ console.log('Odisea · modo, tramo final, mundos, turnos, victorias, defensas y gasto militar',res.at(-1))
  await click('#settings')
  const dl=p.waitForEvent('download',{timeout:5000})
  await click('#download')
@@ -313,5 +380,120 @@ async function campaigns(p,ctx,url){
  await p.reload()
  await click('#continueWorld')
  assert.ok(await p.evaluate(()=>s.outcome==='military'&&stage(s)===40))
- console.log('Completadas las 16 combinaciones de campaña y dificultad.')
+ console.log('Completadas las 12 campañas individuales y los 40 mundos de Odisea.')
+}
+
+async function readingAndCombat(p,ctx,url){
+ await p.addInitScript(()=>{
+   window.spoken=[]
+   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(t){this.text=t}}})
+   Object.defineProperty(window,'speechSynthesis',{value:{
+     getVoices:()=>['Uno','Dos'].map(name=>({name,voiceURI:name,lang:'es-AR',localService:true})),
+     speak:line=>{spoken.push([line.voice.name,line.text]);line.onstart();setTimeout(()=>line.onend(),20)},cancel:()=>{}
+   }})
+   localStorage.setItem('imperium.audio.v1',JSON.stringify({voice:true,reports:true,command:'Dos',defense:'Uno',music:false}))
+ })
+ await p.goto(url)
+ await p.click('[data-world="3"]');await p.click('#newWorld')
+ const said=()=>p.evaluate(()=>spoken.map(x=>x[1]).join(' '))
+ assert.match(await said(),/puerto de Rosario/)
+ assert.ok(await p.evaluate(()=>spoken.every(([v,t])=>v==='Dos'&&t.length<170)))
+ const close=()=>p.click('#gameDialog>button:last-child')
+ await close()
+ await p.click('.journal')
+ await p.click('#gameDialog .reader')
+ assert.match(await said(),/Amazonas/)
+ await close()
+ await p.click('#help')
+ await p.click('#gameDialog .reader')
+ assert.match(await said(),/transbordador/)
+ await close()
+ await p.evaluate(()=>{
+   // Invasión en desventaja a través de una ruta real.
+   s.total=10000;s.peak=s.total
+   s.zones[12].owner=0
+   s.zones[1].owner=2;s.zones[1].d=180
+   s.moves=s.worldMoves=3
+   sync()
+ })
+ await p.click('#waitTurn')
+ const invasion=await p.evaluate(()=>s.invasion)
+ assert.ok(invasion.force>0&&invasion.force<10000&&invasion.to===0&&invasion.from===1)
+ await p.reload();await p.click('#continueWorld')
+ assert.deepEqual(await p.evaluate(()=>s.invasion),invasion)
+ await p.click('.threat button')
+ assert.deepEqual(await p.evaluate(()=>[army(),s.stats.repelled,held(s)]),[10000-invasion.force,1,1])
+ await close()
+ await p.evaluate(()=>{
+   // La victoria económica no impide el combate ni cancela un viaje ya pagado.
+   s.zones.forEach((z,i)=>{if(i!==1){z.owner=1;z.d=0}})
+   sel=1;s.money=130000;finishWorld('economic');sync()
+ })
+ await p.click('#purchaseShuttle')
+ await p.click('#keepPlaying')
+ await p.click('button[onclick="attack()"]')
+ await p.evaluate(()=>Math.random=()=>.9999)
+ await p.click('#sendOffer')
+ assert.ok(await p.evaluate(()=>spoken.some(([role])=>role==='Uno')))
+ await p.click('#returnFromBattle')
+ assert.ok(await p.evaluate(()=>s.dual&&s.outcome==='military'&&s.shuttle))
+ await p.click('#advance');await p.click('#confirmTravel')
+ assert.ok(await p.evaluate(()=>!!s.arrival&&spoken.some(([,t])=>t.includes('Carta de viaje'))))
+ await close()
+ await p.click('.journal')
+ await p.selectOption('[aria-label="Mundo de la bitácora"]','0')
+ assert.match(await p.locator('.chronicle').innerText(),/puerto de Rosario/)
+ await close()
+ console.log('Lectura con síntesis simulada, ataque en desventaja, defensa al reabrir, victoria doble y bitácora verificados.')
+}
+
+async function legacySaves(p,ctx,url){
+ await p.addInitScript(()=>{Date.now=()=>1_800_000_000_000})
+ await p.goto(url)
+ const file=await p.evaluate(()=>{
+   const g={mode:3,level:3,past:[],money:1000000,total:510,peak:550,workers:9,
+      worldMoves:0,moves:0,last:Date.now()-60000,log:[],stats:emptyStats()}
+   delete g.stats.onTravel
+   for(let i=0;i<10;i++){
+     const zones=makeWorld(g);zones.forEach(z=>{z.owner=1;z.d=0})
+     zones[0].props.push({kind:0,level:2,invested:816,rent:true})
+     g.past.push({zones,outcome:'military',moves:14})
+     g.moves+=14
+   }
+   g.zones=makeWorld(g)
+   return {format:'imperium-save',version:1,created:Date.now(),campaigns:[null,null,null,g],achievements:{}}
+ })
+ const restore=async data=>{
+   await p.click('#settings')
+   await p.locator('#file').setInputFiles({name:'old.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+   await p.locator('#importList input[value="3"]').check()
+   await p.click('#confirmImport')
+   await p.click('#continueWorld')
+ }
+ await restore(file)
+ assert.deepEqual(await p.evaluate(()=>[s.level,stage(s),s.total,s.workers,s.money,s.stats.rents,s.stats.onTravel]),[1,11,510,9,1004376,1200,0])
+ await p.evaluate(()=>{openTab(2);chooseEstate(0);upgrade(0)})
+ assert.equal(await p.evaluate(()=>s.past[0].zones[0].props[0].invested),1056)
+ await p.click('#settings')
+ const [download]=await Promise.all([p.waitForEvent('download'),p.click('#download')])
+ const updated=JSON.parse(fs.readFileSync(await download.path(),'utf8'))
+ assert.equal(updated.version,2)
+ await p.click('#prefs [data-close]')
+ await restore(updated)
+ assert.equal(await p.evaluate(()=>s.past[0].zones[0].props[0].invested),1056)
+ // Una victoria que en la versión anterior terminaba la ruta en el 10 se puede continuar.
+ const g=file.campaigns[3]
+ g.level=0
+ g.zones=g.past.pop().zones
+ g.worldMoves=14;g.outcome='military';g.end='Victoria militar'
+ for(const map of [g,...g.past])map.zones[0].props=[]
+ g.money=6000000
+ await p.evaluate(g=>localStorage.setItem('imperium.campaign.3',JSON.stringify(g)),g)
+ await p.reload();await p.click('#continueWorld')
+ assert.ok(await p.evaluate(()=>victory(s)&&stage(s)===10&&s.money===6000000&&transit(s)&&s.level===0))
+ await p.click('#purchaseShuttle');await p.click('#advance');await p.click('#confirmTravel')
+ assert.ok(await p.evaluate(()=>stage(s)===11&&s.level===1&&s.stats.onTravel===odysseyRules[9].shuttle))
+ await p.click('#gameDialog>button:last-child');await p.click('#settings')
+ await Promise.all([p.waitForEvent('download'),p.click('#download')])
+ console.log('Copias 1.4 y 1.5, producción pendiente, inversión histórica y reapertura de una victoria antigua verificadas.')
 }

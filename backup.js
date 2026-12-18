@@ -1,6 +1,6 @@
 // Copias locales. La importación no acepta HTML, preferencias externas ni campos ejecutables.
 (()=>{
-  const format='imperium-save',version=1,previousKey='imperium.restore.previous'
+  const format='imperium-save',version=2,previousKey='imperium.restore.previous'
   const valid=(ok)=>{if(!ok)throw new Error('Copia inválida')}
   const number=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isFinite(n)&&n>=0&&n<=max
   const int=(n,max)=>Number.isSafeInteger(n)&&number(n,max)
@@ -9,7 +9,32 @@
     valid(o&&typeof o==='object'&&!Array.isArray(o)&&required.every(k=>Object.hasOwn(o,k)))
     valid(Object.keys(o).every(k=>required.includes(k)||extra.includes(k)))
   }
-  function checkMap(world,g){
+  const extraCost=(price,level)=>(level>1?Math.round(price*.6):0)+(level>2?price:0)
+  function checkInvestment(p,world,g,old){
+    object(p,['kind','rent','level','invested'],old?[]:['priorLevel'])
+    valid(int(p.kind,2)&&int(p.level,3)&&p.level>0&&typeof p.rent==='boolean'&&int(p.invested))
+    const price=propertyCost(p.kind,old?levels[g.level]:rules(world))
+    if(!old&&!('priorLevel'in p)){
+      valid(p.invested===price+extraCost(price,p.level))
+      return
+    }
+    if(!old)valid(g.prior&&stage(world)<=g.prior.stage&&int(p.priorLevel,p.level)&&p.priorLevel>=1)
+    const historical=old?price:propertyCost(p.kind,levels[g.prior.level])
+    const initial=old?p.level:p.priorLevel
+    const improvements=extraCost(historical,initial)+extraCost(price,p.level)-extraCost(price,initial)
+    valid([historical,props[p.kind][1]].includes(p.invested-improvements))
+  }
+  function checkTravel(world,g){
+    if('dual'in world)valid(world.dual===true&&world.outcome==='military')
+    const arrived=stage(world)>(g.prior?.stage||1)
+    valid(arrived===('arrival'in world))
+    if(!arrived)return
+    const e=world.arrival
+    object(e,['id','delta'])
+    valid(g.mode===3&&int(e.id,flightCards.length-1)&&Number.isSafeInteger(e.delta)&&
+      Math.sign(e.delta)===Math.sign(flightCards[e.id][3]))
+  }
+  function checkMap(world,g,old){
     const zones=world.zones
     valid(Array.isArray(zones)&&zones.length===15)
     for(let i=0;i<zones.length;i++){
@@ -19,47 +44,58 @@
       valid(Array.isArray(z.links)&&z.links.length>0&&z.links.length<=14&&new Set(z.links).size===z.links.length)
       valid(z.links.every(j=>int(j,14)&&j!==i&&Array.isArray(zones[j]?.links)&&zones[j].links.includes(i)))
       valid(Array.isArray(z.props)&&z.props.length<=(z.owner===1?3:0))
-      for(const p of z.props){
-        object(p,['kind','rent','level','invested'])
-        valid(int(p.kind,2)&&int(p.level,3)&&p.level>0&&typeof p.rent==='boolean')
-        const price=propertyCost(p.kind,levels[g.level]),improvements=(p.level>1?Math.round(price*.6):0)+(p.level>2?price:0)
-        valid(int(p.invested)&&[price,props[p.kind][1]].includes(p.invested-improvements))
-      }
+      for(const p of z.props)checkInvestment(p,world,g,old)
     }
     const graph=new Set([0])
     for(const i of graph)for(const j of zones[i].links)graph.add(j)
     valid(graph.size===15&&new Set(zones.map(z=>z.x+','+z.y)).size===15)
     const num=held(world)
     if(world.outcome==='military')valid(num===15)
-    else if(world.outcome==='economic')valid(num>=8&&num<15)
+    else if(world.outcome==='economic')valid(num>=(old?8:1)&&num<15)
     else if(world.outcome==='defeat')valid(num===0)
     else valid(!world.outcome&&num>0&&num<15)
   }
-  function checkGame(g,index){
+  function checkGame(g,index,old){
     if(g===null)return
     object(g,['mode','level','moves','total','workers','money','peak','last','log','zones','past','worldMoves','stats'],
-      ['focus','legacy','reserve','end','outcome','invasion'])
+      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['revision','prior','arrival','dual','shuttle']])
     valid(g.mode===index&&int(g.level,3)&&int(g.moves)&&int(g.worldMoves)&&int(g.total)&&int(g.workers,g.total))
     valid(number(g.money)&&int(g.last,8640000000000000)&&int(g.peak)&&g.peak>=g.total)
     if('focus'in g)valid(int(g.focus,14))
     if('legacy'in g)valid(g.legacy===true)
     if('reserve'in g)valid(int(g.reserve))
     valid(Array.isArray(g.log)&&g.log.length<=5&&g.log.every(line=>plain(line,700)))
-    const counters=Object.keys(emptyStats())
+    const counters=Object.keys(emptyStats()).filter(k=>!old||k!=='onTravel')
     object(g.stats,counters)
     for(const k of counters)valid(['rents','produced'].includes(k)?number(g.stats[k]):int(g.stats[k]))
     valid(g.stats.won<=g.stats.attacks&&g.stats.repelled<=g.stats.defenses)
     valid(Array.isArray(g.past)&&g.past.length<limit(g))
+    if(old){
+      if(g.mode===3)valid(stage(g)<=10*(g.level+1))
+    }else{
+      valid(g.revision===2&&(g.mode!==3||g.level===levelAt(stage(g))))
+      if('prior'in g){
+        object(g.prior,['stage','level'])
+        valid(int(g.prior.stage,stage(g))&&g.prior.stage>0&&int(g.prior.level,3))
+        valid(g.mode===3?g.prior.stage<=10*(g.prior.level+1):g.prior.level===g.level)
+      }
+      if('shuttle'in g)valid(g.shuttle===true&&transit(g))
+      const paid=odysseyRules.slice((g.prior?.stage||1)-1,g.past.length+(g.shuttle?1:0))
+      valid(g.stats.onTravel===paid.reduce((sum,r)=>sum+r.shuttle,0))
+      checkTravel(g,g)
+    }
     let moves=g.worldMoves
-    for(const w of g.past){
-      object(w,['zones','outcome','moves'])
+    for(const [i,w] of g.past.entries()){
+      object(w,['zones','outcome','moves'],old?[]:['number','arrival','dual'])
+      if(!old){valid(w.number===i+1);checkTravel(w,g)}
       valid(['economic','military'].includes(w.outcome)&&int(w.moves))
-      checkMap(w,g)
+      checkMap(w,g,old)
       moves+=w.moves
     }
     valid(moves===g.moves)
-    if('end'in g||'outcome'in g)valid(plain(g.end,120)&&['economic','military','defeat'].includes(g.outcome))
-    checkMap(g,g)
+    if('end'in g)valid(plain(g.end,120)&&['economic','military','defeat'].includes(g.outcome))
+    else if('outcome'in g)valid(!old&&victory(g))
+    checkMap(g,g,old)
     if('invasion'in g){
       const v=g.invasion
       object(v,['from','to','force'])
@@ -70,9 +106,13 @@
     valid(typeof text==='string'&&text.length<1500000)
     const file=JSON.parse(text)
     object(file,['format','version','created','campaigns','achievements'])
-    valid(file.format===format&&file.version===version&&int(file.created,8640000000000000))
+    valid(file.format===format&&[1,version].includes(file.version)&&int(file.created,8640000000000000))
     valid(Array.isArray(file.campaigns)&&file.campaigns.length===modes.length)
-    file.campaigns.forEach(checkGame)
+    file.campaigns.forEach((g,i)=>checkGame(g,i,file.version===1))
+    if(file.version===1){
+      file.campaigns.forEach((g,i)=>{if(g)checkGame(prepareGame(g),i,false)})
+      file.version=version
+    }
     object(file.achievements,[],marks.map(([id])=>id))
     for(const v of Object.values(file.achievements))valid(int(v,8640000000000000)&&v>0)
     return file

@@ -194,26 +194,127 @@ window.imperiumRadio = (() => {
 
   let serial = 0
   const pending = new Set()
+  let reading=null
+  function readingState(node){
+    reading=node
+    for(const button of document.querySelectorAll('.reader')){
+      const active=node&&node===(button.closest('dialog')||document.body)
+      button.textContent=active?'Parar':'Leer'
+      button.setAttribute('aria-label',active?'Detener lectura':'Leer en voz alta')
+    }
+  }
+  function finished(){
+    if(!pending.size){
+      duckMusic(false)
+      if(reading)readingState(null)
+    }
+  }
+  // Recorrer solo lo visible, incluida la opción elegida y los campos de cantidad.
+  function read(node,manual=false){
+    if(!synth||!prefs.volume||(!manual&&!prefs.voice))return
+    node.closest('dialog')?.querySelector('.voiceError')?.remove()
+    const parts=[]
+    function collect(el){
+      if(el.nodeType===Node.TEXT_NODE){
+        if(el.textContent.trim())parts.push(el.textContent.trim())
+        return
+      }
+      if(el.nodeType!==Node.ELEMENT_NODE||el.hidden||
+        el.matches('script,style,svg,canvas,.reader,[aria-hidden=true],dialog:not([open])')||
+        !el.getClientRects().length)return
+      if(el.matches('select')){parts.push(el.selectedOptions[0]?.textContent||'');return}
+      if(el.matches('input[type=number],#amount')){parts.push(el.value);return}
+      if(el.matches('input[type=checkbox]')){parts.push(el.checked?'Activado':'Desactivado');return}
+      if(el.matches('details:not([open])')){collect(el.querySelector('summary'));return}
+      if(el.matches('.map')&&window.imperiumRadio&&typeof s!=='undefined'&&s){
+        // Los números sueltos del SVG se leen con el nombre de su sector.
+        for(const z of s.zones)parts.push(z.name+', '+(z.owner===1?'tu territorio':(z.owner===2?'Custodia, ':'independiente, ')+soldiers(z.d)))
+        return
+      }
+      for(const child of el.childNodes)collect(child)
+    }
+    if(node===document.body){
+      for(const el of document.querySelectorAll('main,#notice,#welcome,#updateBanner,header,#quick,footer'))collect(el)
+    }else collect(node)
+    const chunks=[]
+    for(const part of parts){
+      const previous=chunks.at(-1)
+      if(previous&&part.length+previous.length<150){
+        chunks[chunks.length-1]=previous+(/[.?!]$/.test(previous)?' ':'. ')+part
+      }else chunks.push(part)
+    }
+    stop()
+    readingState(node.closest('dialog')||document.body)
+    speak(chunks.map(t=>['command',t]),true,manual)
+    finished()
+  }
+  for(const d of document.querySelectorAll('dialog')){
+    if(d.id!=='gameDialog'){
+      const button=document.createElement('button')
+      button.className='reader'
+      button.type='button'
+      button.textContent='Leer'
+      button.setAttribute('aria-label','Leer en voz alta')
+      d.append(button)
+    }
+    d.addEventListener('close',()=>{if(!d.open&&reading===d)stop()})
+  }
+  document.addEventListener('click',e=>{
+    const button=e.target.closest('.reader')
+    if(!button){
+      if(reading&&e.target.closest('button,summary'))stop()
+      return
+    }
+    if(reading){stop();return}
+    if(!synth||!prefs.volume){
+      if(!panel.open)document.getElementById('audioButton').click()
+      status.textContent=!synth?'Este navegador no admite lectura en voz alta.':'Subí el volumen general para escuchar la lectura.'
+      return
+    }
+    read(button.closest('dialog')||document.body,true)
+  },true)
+  document.addEventListener('change',e=>{if(reading&&e.target.matches('select'))stop()},true)
   function stop() {
     serial++
     if (pending.size || synth?.speaking || synth?.pending) {
       try { synth?.cancel() } catch {}
     }
     pending.clear()
-    duckMusic(false)
+    finished()
   }
   function warning(message) {
     if (panel.open) status.textContent = message
     const hint = document.querySelector('#transmission[open] .audioHint')
     if (hint) hint.textContent = message
+    if(!panel.open&&!hint){
+      const d=document.querySelector('dialog[open]')
+      if(d){
+        let note=d.querySelector('.voiceError')
+        if(!note){
+          note=document.createElement('p')
+          note.className='voiceError'
+          note.setAttribute('role','status')
+          d.querySelector('.reader')?.after(note)
+        }
+        note.textContent=message
+      }else if(typeof toast==='function')toast(message)
+    }
   }
   // Se encolan las réplicas sin esperar que el motor confirme la lectura.
   // Los resultados de la partida nunca dependen del audio.
-  function speak(lines, append=false) {
+  function speak(lines, append=false, manual=false) {
     if (!append) stop()
-    if (!synth || !prefs.voice || !prefs.volume) return
+    if (!synth || (!manual&&!prefs.voice) || !prefs.volume) return
     const generation = serial, all = voices()
-    for (const [role, text] of lines) {
+    const phrases=lines.flatMap(([role,value])=>{
+      const groups=[]
+      for(const word of value.split(/\s+/)){
+        if(groups.length&&groups.at(-1).length+word.length<166)groups[groups.length-1]+=' '+word
+        else groups.push(word)
+      }
+      return groups.map(text=>[role,text])
+    })
+    for (const [role, text] of phrases) {
       if (!text) continue
       let line
       try {
@@ -226,11 +327,11 @@ window.imperiumRadio = (() => {
         line.onstart=()=>{if(generation===serial)duckMusic(true)}
         line.onend=()=>{
           pending.delete(line)
-          if(!pending.size)duckMusic(false)
+          finished()
         }
         line.onerror = event => {
           pending.delete(line)
-          if(!pending.size)duckMusic(false)
+          finished()
           if (generation===serial && !['canceled','interrupted'].includes(event.error))
             warning(all.length ? 'No se pudo leer el mensaje. Probá otra voz en Audio.' : 'No hay una voz disponible. Revisá la síntesis de voz del dispositivo.')
         }
@@ -248,7 +349,6 @@ window.imperiumRadio = (() => {
     if (prefs.reports) speak([['command', text]])
   }
   function refresh() {
-    panel.querySelector('#voiceOptions').hidden=!prefs.voice&&!!synth
     const all = voices()
     for (const role of roles) {
       const el = panel.querySelector('#'+role)
@@ -269,12 +369,12 @@ window.imperiumRadio = (() => {
       }
       if (prefs[role] && all.some(v=>voiceId(v)===prefs[role])) el.value=prefs[role]
       if (!el.value && auto) option.textContent += ' · '+auto.name
-      el.disabled = !synth || !prefs.voice || !all.length
-      panel.querySelector('[data-test-voice="'+role+'"]').disabled = !synth || !prefs.voice || !prefs.volume
+      el.disabled = !synth || !all.length
+      panel.querySelector('[data-test-voice="'+role+'"]').disabled = !synth || !prefs.volume
     }
     const unavailable = roles.some(role=>prefs[role] && !all.some(v=>voiceId(v)===prefs[role] && (navigator.onLine||v.localService)))
     status.textContent = !synth ? 'Este navegador no admite lectura en voz alta. Podés leer los diálogos en pantalla.'
-      : !prefs.voice ? 'Voces silenciadas. Los diálogos seguirán en pantalla.'
+      : !prefs.voice ? 'Lectura automática desactivada. Podés escuchar el texto con "Leer".'
       : !prefs.volume ? 'Subí el volumen para escuchar la prueba.'
       : unavailable ? 'Una voz elegida no está disponible. Se usará la automática hasta que vuelva.'
       : !all.length ? 'El dispositivo aún no informó sus voces. Podés probar la lectura automática.'
@@ -317,7 +417,7 @@ window.imperiumRadio = (() => {
     select.onchange = () => { stop(); prefs[role]=select.value; remember(); refresh() }
     panel.querySelector('[data-test-voice="'+role+'"]').onclick = () => {
       refresh()
-      speak([[role,role==='command'?'Aquí el mando. Les ofrecemos unirse a nuestro ejército.':'Mensaje recibido. Bajamos las armas y nos unimos a ustedes.']])
+      speak([[role,role==='command'?'Aquí el mando. Les ofrecemos unirse a nuestro ejército.':'Mensaje recibido. Bajamos las armas y nos unimos a ustedes.']],false,true)
     }
   }
   panel.querySelector('#testEffect').onclick = () => effect('rent')
@@ -342,6 +442,6 @@ window.imperiumRadio = (() => {
     panel.showModal()
     panel.scrollTop = 0
   }
-  return {speak, effect, action, stop, setGame, canSpeak:()=>!!(synth&&prefs.voice&&prefs.volume),
+  return {speak, read, effect, action, stop, setGame, canSpeak:()=>!!(synth&&prefs.voice&&prefs.volume),
     reports:()=>prefs.reports}
 })()

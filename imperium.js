@@ -2,6 +2,7 @@
 const radio=window.imperiumRadio || {
   stop(){}, speak(){}, effect(){}, action(){}, reports:()=>false, canSpeak:()=>false
 }
+if(!window.imperiumRadio)$('#quick .reader').hidden=true
 if(!window.imperiumRadio)$('#audioButton').onclick=()=>modal('<h2>Audio no disponible</h2><p>Volvé a abrir Imperium con conexión para descargar el audio. Podés seguir jugando con los mensajes en pantalla.</p>')
 let s=null,mode=0,playing=false,tab=0,sel=1,timer,zoom=false
 // Una clave por mundo. La clave de la versión 1.2 se conserva como respaldo.
@@ -100,15 +101,15 @@ window.addEventListener('storage',event=>{
 let newLevel=slots[mode]?.level??1
 function levelInfo(level){
   const r=levels[level]
-  return (mode===3?r.worlds+' mundos · ':'')+r.unit+' monedas por soldado · Hábitat desde '+fmt(propertyCost(0,r))+' monedas. La IA empieza con +'+fmt(r.base)+' soldados por turno. La dificultad queda fija.'
+  return r.unit+' monedas por soldado · Hábitat desde '+fmt(propertyCost(0,r))+' monedas. La IA empieza con +'+fmt(r.base)+' soldados por turno. La dificultad queda fija.'
 }
 function levelButtons(selected,handler){
   return '<div class="levels" role="group" aria-label="Dificultad">'+levels.map((l,i)=>
-    '<button aria-pressed="'+(i===selected)+'" onclick="'+handler+'('+i+')">'+l.name+(mode===3?'<span>'+l.worlds+' mundos</span>':'')+'</button>'
+    '<button aria-pressed="'+(i===selected)+'" onclick="'+handler+'('+i+')">'+l.name+'</button>'
   ).join('')+'</div>'
 }
 function chooseLevel(index){
-  if(playing||!levels[index])return
+  if(playing||mode===3||!levels[index])return
   newLevel=index
   $('#newLevels').innerHTML=levelButtons(index,'chooseLevel')
   $('#description').textContent=levelInfo(index)
@@ -141,19 +142,24 @@ function keepInArms(remaining){
 }
 function toast(msg){$('#notice').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#notice').textContent='',4200)}
 dialog.addEventListener('close',()=>{if(!dialog.open)dialog.replaceChildren()})
-function modal(body){dialog.innerHTML=body+'<button style="width:100%;margin-top:10px" onclick="dialog.close()">Cerrar</button>';const h=dialog.querySelector('h2')
+function modal(body){
+const reader=radio.read?'<button class="reader" type="button" aria-label="Leer en voz alta">Leer</button>':''
+dialog.innerHTML=reader+body+'<button style="width:100%;margin-top:10px" onclick="dialog.close()">Cerrar</button>';const h=dialog.querySelector('h2')
 if(h){h.id='dialogTitle';dialog.setAttribute('aria-labelledby',h.id)}
 dialog.showModal();dialog.scrollTop=0}
 function help(){
   modal('<small>Manual de campaña</small><h2>Conquista orbital</h2>'+
-    '<p>Elegí una de las cuatro campañas y su dificultad. Cada una tiene su propio guardado. Podés cambiar de campaña desde "Menú". Para cambiar la dificultad tenés que empezar una nueva del mismo tipo y confirmar el reemplazo.</p>'+
-    '<h3>Odisea</h3><p>Empezás en la Tierra, seguís en Nerea y Asteria y luego explorás mundos aleatorios. Recorrés 10 mundos en Fácil, 20 en Normal, 30 en Difícil o 40 en Extremo. Las guarniciones, los refuerzos y los objetivos económicos crecen en cada etapa.</p>'+
-    '<p>Al ganar elegís cuándo avanzar. Conservás el dinero, las tropas, los trabajadores, los territorios y los edificios. Gestioná las colonias anteriores desde Propiedades. Sus ingresos siguen activos. Cada mapa nuevo empieza con una base.</p>'+
-    '<h3>Dos formas de ganar</h3><p>Conquistá los 15 sectores para ganar por la vía militar. También podés declarar la victoria económica desde "Objetivos" si alcanzás la meta de renta local y reservas, controlás 8 sectores y tenés 6 inmuebles mejorados y alquilados en ese mundo. Primero resolvé cualquier ataque pendiente. Si perdés la última base del mapa, termina la campaña.</p>'+
-    '<h3>Batallas</h3><p>Elegí un sector conectado con tu territorio. Celeste indica tu dominio, gris un territorio independiente y rojo la IA. Tocá "Atacar" para negociar. Si aceptan, se suman a tus filas. Si rechazan, ambos ejércitos pierden tantos soldados como tenga el menor. Con 200 contra 50 quedan 150. Los trabajadores se mantienen al margen.</p>'+
-    '<p>La IA se refuerza cada turno y cada vez que superás tu máximo de tropas por encima de 200. Si ataca, podés reclutar y retirar trabajadores antes de resolver la defensa. Al perder una zona perdés sus edificios.</p>'+
-    '<h3>Producción</h3><p>Ganás 120 monedas por minuto más 20 por sector y 4 por trabajador. En Ejército escribí la cantidad y elegí "Asignar" para trabajar o "Retirar" para combatir. Construí inmuebles, alquilalos y mejoralos hasta el nivel 3. Al vender recuperás el 80 % de la inversión.</p>'+
-    '<p>El ingreso se acumula con el juego cerrado. La IA solo actúa durante tus turnos. Guardá una copia antes de borrar datos o cambiar de teléfono. En Audio podés ajustar la música, las voces y los efectos.</p>')
+    '<p>Tenés cuatro guardados. Tierra, Países ficticios y Mundo aleatorio te dejan elegir una dificultad al empezar. En Odisea cambia automáticamente.</p>'+
+    '<h3>Odisea · 40 mundos</h3>'+routeRibbon(-1)+
+    '<p>Partís de la Tierra. Después de Nerea y Asteria hay 37 mundos de fronteras aleatorias. Leé la historia de cada sector y tus cartas de viaje en "Bitácora". En "Audio" activá las voces y usá "Leer" para escuchar la pantalla.</p>'+
+    '<h3>Dos formas de ganar</h3><p>Conquistá los 15 sectores o declará la victoria económica desde "Objetivos". Necesitás controlar al menos 8 sectores, alquilar 6 inmuebles mejorados en ese mundo y alcanzar las metas de ingresos y reservas. Resolvé cualquier ataque pendiente antes de declarar la victoria.</p>'+
+    '<p>Una vez que ganaste podés seguir jugando, incluso en el último mundo. Si quedan enemigos, todavía pueden atacar. Tu última base queda protegida después de la victoria. Antes de ganar, perderla termina la campaña.</p>'+
+    '<h3>El viaje</h3><p>Ahorrá para el transbordador. "Objetivos" muestra el precio. Tras la victoria podés comprarlo desde el resultado y despegar cuando quieras. Cada viaje requiere uno nuevo. Viajás con tus recursos y en cada cruce una carta modifica tu saldo, tus tropas o la defensa rival. El efecto se aplica una sola vez.</p>'+
+    '<p>Las colonias anteriores siguen produciendo con sus propias tarifas. Administralas desde "Propiedades". Podés ver los mapas anteriores en "Estadísticas".</p>'+
+    '<h3>Batallas</h3><p>Celeste indica tu dominio, gris un territorio independiente y rojo la IA. Elegí un sector vecino y tocá "Atacar". Si se rinden, sus tropas se suman a las tuyas. Si luchan, ambos pierden tantos soldados como tenga el menor. Con 200 contra 50 quedan 150.</p>'+
+    '<p>La IA avanza al resolver un ataque o al pasar turno. Puede invadir incluso en inferioridad. Antes de defender podés reclutar o retirar trabajadores. Si perdés un sector también perdés sus propiedades. Los rivales se refuerzan al superar tu máximo de tropas por encima de 200.</p>'+
+    '<h3>Producción</h3><p>Tu base, tus territorios, los trabajadores y los alquileres generan monedas. Los trabajadores no combaten. Cada sector admite tres edificios de hasta tres niveles. Al vender recuperás el 80 % de lo invertido. Los precios, las rentas y las defensas aumentan con el recorrido.</p>'+
+    '<p>La producción continúa con el juego cerrado. La IA espera tu turno. Desde "Ajustes" guardá una copia antes de borrar datos o cambiar de teléfono.</p>')
 }
 
 function globe(){
@@ -167,22 +173,25 @@ ctx.fillStyle=solid?mode===1?'#ac9aff':mode===3?'#ffdb83':mode?'#ffbd75':'#64f3d
 ctx.globalAlpha=1
 for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(0,0,k===2?365:265+k*24,k===2?110:265+k*24,-.45,0,7);ctx.strokeStyle=['#7ceaff','#4674a7','#a7bfff'][k];ctx.lineWidth=k===1?1:2;ctx.stroke()}
 for(let t of [0,2.85,4.1]){ctx.save();ctx.rotate(-.45);ctx.beginPath();ctx.arc(365*Math.cos(t),110*Math.sin(t),7,0,7);ctx.fillStyle='white';ctx.fill();ctx.restore()}}
-const difficulty=game=>(levels[game.level]||levels[1]).name
+const difficulty=game=>rules(game).name
 function slotStatus(game){
   if(!game)return 'Sin iniciar'
-  if(game.end)return transit(game)?'Avanzar':victory(game)?'Victoria':'Derrota'
-  return game.invasion?'En defensa':'En curso'
+  if(game.invasion)return 'En defensa'
+  if(victory(game))return game.shuttle?'Listo para viajar':'Victoria'
+  if(game.end)return 'Derrota'
+  return 'En curso'
 }
 function card(name,i){
   const game=slots[i]
   const details=game?difficulty(game)+' · '+(i===3?planet(game)+' '+stage(game)+'/'+limit(game)+' · ':'')+held(game)+'/15 sectores'+(i===3?'':' · '+game.moves+(game.moves===1?' turno':' turnos')):
-    ['Mapamundi con regiones reales','Fronteras fijas de Nerea','Un mapa nuevo en cada campaña','De la Tierra a otros mundos · 10 a 40 etapas'][i]
+    ['Mapamundi con regiones reales','Fronteras fijas de Nerea','Un mapa nuevo en cada campaña','40 mundos · Dificultad progresiva'][i]
   return '<button class="choice '+(mode===i?'on':'')+'" data-world="'+i+'" aria-pressed="'+(mode===i)+'" onclick="chooseWorld('+i+')">'+
     '<i aria-hidden="true">'+['◎','◈','⚄','✧'][i]+'</i><span>'+name+'<small>'+details+'</small></span>'+
-    '<em class="'+(!game?'empty':!game.end?'active':victory(game)?'won':'lost')+'">'+slotStatus(game)+'</em></button>'
+    '<em class="'+(!game?'empty':victory(game)?'won':!game.end?'active':'lost')+'">'+slotStatus(game)+'</em></button>'
 }
 
 function difficultyPicker(){
+  if(mode===3)return routeRibbon(0)+'<p id="description">Una sola expedición. Cada diez mundos sube la dificultad. Para viajar necesitás ganar y comprar un transbordador.</p>'
   return '<small>Dificultad de la nueva campaña</small><div id="newLevels">'+levelButtons(newLevel,'chooseLevel')+'</div><p id="description">'+levelInfo(newLevel)+'</p>'
 }
 function chooseWorld(i){
@@ -209,7 +218,7 @@ function home(){
   modes.forEach((_,i)=>refreshSlot(i))
   const game=slots[mode]
   const actions=game?
-    '<button class="primary" id="continueWorld" onclick="resume()">'+(transit(game)?'Continuar viaje':game.end?'Ver resultado':'Continuar')+' · '+modes[mode]+'</button>'+
+    '<button class="primary" id="continueWorld" onclick="resume()">'+(game.outcome==='defeat'?'Ver resultado':'Continuar')+' · '+modes[mode]+'</button>'+
     '<button class="restart" id="newWorld" onclick="start()">Nueva campaña en '+modes[mode]+'</button>':
     difficultyPicker()+'<button class="primary" id="newWorld" onclick="start()">Nueva campaña · '+modes[mode]+'</button>'
   main.innerHTML='<section id="home"><canvas aria-hidden="true" width="700" height="700"></canvas><div>'+
@@ -227,7 +236,7 @@ function start(){
   const selected=mode
   const detail=slotStatus(game)+' · '+held(game)+'/15 sectores · '+difficulty(game)
   modal('<small>'+detail+'</small><h2>¿Reemplazar la campaña de '+modes[selected]+'?</h2>'+
-    '<p>Se perderá '+(game.end&&!transit(game)?'el resultado':'el progreso')+' de esta campaña. Las otras tres se conservan.</p>'+
+    '<p>Se perderá '+(game.outcome==='defeat'?'el resultado':'el progreso')+' de esta campaña. Las otras tres se conservan.</p>'+
     difficultyPicker()+'<button class="primary" id="confirmNew">Reemplazar y jugar</button>')
   const back=dialog.lastElementChild
   back.textContent='Cancelar'
@@ -272,7 +281,7 @@ if((u<=0)!=(v<=0))out.push(a.map((n,k)=>n+(c[k]-n)*u/(u-v)));return out})}
 return p.map(a=>a.join(',')).join(' ')}
 function map(){
 let color=['#899dc4','#61ffda','#ff798f'],zz=s.zones
-return `<div class="row mapHeader"><div><small>${planet(s)}${s.mode===3?' · '+stage(s)+'/'+limit(s):''}</small><small>${s.worldMoves} ${s.worldMoves===1?'turno':'turnos'}</small></div><b class="lock" aria-label="Dificultad fija">${rules().name}</b>
+return `<div class="row mapHeader"><div><small>${planet(s)}${s.mode===3?' · '+stage(s)+'/'+limit(s):''}</small><small>${s.worldMoves} ${s.worldMoves===1?'turno':'turnos'}</small></div><b class="lock" aria-label="Dificultad actual">${rules().name}</b>
 <button onclick="zoom=!zoom;draw()">${zoom?'Reducir':'Ampliar'}</button></div><div class="map"><svg viewBox="0 0 1080 486" style="${zoom?'min-width:940px':''}"><defs><clipPath id="earth"><path d="${geography(s)?'':land}"/></clipPath></defs><g ${geography(s)?'':'clip-path="url(#earth)"'}>${zz.map((z,i)=>`<polygon data-i="${i}" points="${cell(z)}" fill="${color[z.owner]}" fill-opacity="${i===sel?.78:.38}" stroke="#142342" stroke-width="3"/>`).join('')}</g>
 ${zz.map((a,i)=>a.links.filter(j=>j>i).map(j=>`<path pointer-events="none" d="M${a.x} ${a.y}L${zz[j].x} ${zz[j].y}" stroke="#d4e6ff99" stroke-width="3" stroke-dasharray="7 6"/>`).join('')).join('')}
 ${zz.map((z,i)=>`<g data-i="${i}" transform="translate(${z.x} ${z.y})"><circle r="39" fill="transparent"/><circle r="30" fill="#071326" stroke="${i===sel?'white':color[z.owner]}" stroke-width="${i===sel?7:4}"/><text text-anchor="middle" y="9" font-size="${z.owner===1?26:Math.min(26,Math.floor(81/String(z.d).length))}" font-weight="bold" fill="${color[z.owner]}">${z.owner===1?'◆':z.d}</text></g>`).join('')}</svg></div><div class="row"><small>◆ Vos</small><small class="muted">○ Neutral</small><small class="red">○ IA</small></div>`}
@@ -284,33 +293,48 @@ function openTab(i){
   draw()
 }
 function missionBar(){
-  return '<div class="missionBar"><button onclick="mission()" id="objectives">Objetivos '+(eligible()?'✓':'')+'</button><button onclick="report()">Estadísticas</button><button onclick="showAwards()">Logros</button></div>'
+  return '<div class="missionBar"><button onclick="mission()" id="objectives">Objetivos'+(eligible()?' ✓':'')+'</button><button onclick="showStory()" class="journal">Bitácora</button><button onclick="report()">Estadísticas</button><button onclick="showAwards()">Logros</button></div>'
+}
+function victoryBar(){
+  if(!victory(s))return ''
+  const label=transit(s)?(s.shuttle?'Despegar':'Ver viaje'):'Resultado'
+  return '<div class="victoryBar"><b>✦ '+ending(s)+'</b><button id="showResult" onclick="showResult()" '+(s.invasion?'disabled':'')+'>'+label+' →</button></div>'
 }
 function resultPanel(){
   const won=victory(s),next=transit(s)
   const details=s.moves+(s.moves===1?' turno':' turnos')+' · '+revenue().sectors+' sectores · '+soldiers(s.total)
-  const text=won?(s.outcome==='economic'?'Alcanzaste las metas de ingresos y reservas de '+planet(s)+'.':'Conquistaste los 15 sectores de '+planet(s)+'.'):'Perdiste tu último territorio en '+planet(s)+'.'
+  const text=won?(s.outcome==='economic'?'Alcanzaste las metas de ingresos y reservas de '+planet(s)+'.':'Conquistaste los 15 sectores de '+planet(s)+'.'+(s.dual?' Ya habías ganado por la vía económica.':'')):'Perdiste tu último territorio en '+planet(s)+'.'
   const caption=won&&s.mode===3&&!next?'¡Odisea completada!':'¡'+ending(s)+'!'
-  const travel=next?'<p>Viajás con todo tu ejército, saldo y colonias. En '+planetNames[stage(s)]+' la IA se reforzará con '+fmt(rules({...s,past:[...s.past,{}]}).base)+' soldados por turno de base.</p><button id="advance" class="primary" onclick="nextWorld()">Avanzar a '+planetNames[stage(s)]+' →</button>':''
   return '<section role="status" class="result '+(won?'win':'loss')+'"><div class="row"><small>'+stageText(s)+' · '+difficulty(s)+'</small><b>'+held(s)+'/15</b></div>'+
     (won?'<div class="victoryStar" aria-hidden="true">✦</div>':'')+'<h1>'+caption+'</h1><p>'+text+
-    (won&&!next&&s.mode===3?' Ganaste los '+limit(s)+' mundos.':'')+'</p><div class="summary">'+details+'</div>'+travel+'</section>'+
-    '<div class="missionBar"><button onclick="report()">Estadísticas</button><button onclick="showAwards()">Logros</button></div>'+
-    '<div class="finalMap">'+map()+'</div><section class="box report"><small>Informe final</small>'+s.log.map(line=>'<article>'+line+'</article>').join('')+
+    (won&&!next&&s.mode===3?' Ganaste los 40 mundos.</p><p>'+epilogue:'')+'</p><div class="summary">'+details+'</div>'+
+    (won?'<button id="keepPlaying" class="wide '+(next?'':'primary')+'" onclick="keepPlaying()">Seguir jugando en '+planet(s)+'</button>':'')+
+    launchPanel()+'</section>'+
+    '<div class="missionBar"><button onclick="showStory()">Bitácora</button><button onclick="report()">Estadísticas</button><button onclick="showAwards()">Logros</button></div>'+
+    '<div class="finalMap">'+map()+'</div><section class="box report"><small>Últimos informes</small>'+s.log.map(line=>'<article>'+line+'</article>').join('')+
     '<button class="primary" onclick="home()">Volver a mis campañas</button></section>'
 }
 
+function fitStats(){
+  const stats=$('.stats')
+  if(stats)stats.classList.toggle('largeTotals',[...stats.querySelectorAll('b')].some(el=>el.textContent.length>8))
+}
 function draw(){
 let z=s.zones[sel],a=army(),old=$('.map')?.scrollLeft||0
 main.innerHTML=`<div class="stats">${[['Monedas',fmt(s.money)],['Por min',produces(s)?'+'+fmt(rate()):'—'],['En armas',fmt(a)],['Dominio',count(1)+'/15']].map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('')}</div>${s.end?resultPanel():`
+${victoryBar()}
 ${tab===0?map():''}
 <nav>${['Mapa','Ejército','Propiedades'].map((n,i)=>`<button class="${tab===i?'on':''}" onclick="openTab(${i})">${n}</button>`).join('')}</nav>
 ${missionBar()}
 ${s.invasion?threat():''}
-<section class="box" id="panel">${tab===0?`<div class="row"><small>${['Independiente','Tu territorio','IA enemiga'][z.owner]}</small><select aria-label="Sector" onchange="sel=+this.value;draw()">${s.zones.map((q,i)=>`<option value="${i}" ${i===sel?'selected':''}>${q.name} · ${q.owner===1?'◆':q.d}</option>`).join('')}</select></div>
+<section class="box" id="panel">${tab===0?`<div class="row"><small>${['Independiente','Tu territorio','Custodia · IA'][z.owner]}</small><select aria-label="Sector" onchange="sel=+this.value;draw()">${s.zones.map((q,i)=>`<option value="${i}" ${i===sel?'selected':''}>${q.name} · ${q.owner===1?'◆':q.d}</option>`).join('')}</select></div>
 ${z.owner===1?`<h2>${z.name}</h2><p>${z.props.length} de 3 terrenos ocupados</p><button class="primary" onclick="openTab(2)">Gestionar propiedades</button>`:`<h2>${fmt(a)} contra ${fmt(z.d)}</h2><p>${s.invasion?'Resolvé primero la defensa pendiente.':!near(z)?'Conquistá primero un sector conectado por una ruta.':forecast(a,z.d)}</p><button class="primary" ${!a||!near(z)||s.invasion?'disabled':''} onclick="attack()">${z.d?"Atacar":"Ocupar"} ${z.name}</button>`}
+<div class="localNote"><div class="row"><small>Historia de ${z.name}</small><button class="storyButton" onclick="showStory()">Bitácora</button></div><p>${sectorStory(s,sel)}</p></div>
+${count(2)&&!s.invasion?'<button class="wide" id="waitTurn" onclick="waitTurn()">Pasar turno · Dejar avanzar a la IA</button>':''}
 <p>Últimos informes</p>${s.log.map(l=>'<article>'+l+'</article>').join('')}`:tab===1?troops():estate()}</section>`}`
+fitStats()
 if(s.end)radio.setGame?.(false)
+updateFunding()
 if($('#units')){updatePrice();checkAmount()}
 if($('.map')){let m=$('.map');m.scrollLeft=old;let x=s.zones[sel].x*m.firstChild.getBoundingClientRect().width/1080;if(x<old+20||x>old+m.clientWidth-20)m.scrollLeft=x-m.clientWidth/2}
 }
@@ -322,17 +346,17 @@ function chooseEstate(index){
   estateIndex=index;estateSector=0;draw()
 }
 function propertyRow(p,i){
-  const [name]=props[p.kind],income=rentIncome(p)
+  const [name]=props[p.kind],r=rules(estateWorld()),income=rentIncome(p,r)
   return '<article class="owned"><div class="row"><h3>'+name+' · Nivel '+p.level+'</h3><b>'+(p.rent?'Alquilado':'Disponible')+' · +'+fmt(income)+'/min</b></div>'+
     '<div class="propertyButtons"><button onclick="rent('+i+')">'+(p.rent?'Finalizar alquiler':'Alquilar')+'</button>'+
     '<button class="sale" onclick="offerSale('+i+')">Vender · '+fmt(resale(p))+'</button></div>'+
-    (p.level<3?'<button class="upgrade" onclick="upgrade('+i+')">Mejorar · '+fmt(upgradePrice(p))+' monedas <span>Renta de '+fmt(income+props[p.kind][2])+'/min</span></button>':'<p>Nivel máximo alcanzado</p>')+'</article>'
+    (p.level<3?'<button class="upgrade" onclick="upgrade('+i+')">Mejorar · '+fmt(upgradePrice(p,r))+' monedas <span>Renta de '+fmt(income+rentUnit(p.kind,r))+'/min</span></button>':'<p>Nivel máximo alcanzado</p>')+'</article>'
 }
 function offerSale(i){
   const z=estateZone(),p=z.props[i]
   if(!p||z.owner!==1||s.end||dialog.open)return
   const price=resale(p)
-  const rentWarning=p.rent?' Finaliza el contrato y dejás de recibir '+fmt(rentIncome(p))+' monedas por minuto.':''
+  const rentWarning=p.rent?' Finaliza el contrato y dejás de recibir '+fmt(rentIncome(p,rules(estateWorld())))+' monedas por minuto.':''
   modal('<small>Venta · '+z.name+'</small><h2>'+props[p.kind][0]+' · Nivel '+p.level+'</h2><p>Recibís <b>'+fmt(price)+' monedas</b> (80 % de la inversión, incluidas las mejoras) y liberás un terreno.'+rentWarning+'</p>'+
     '<button class="primary" id="confirmSale">Confirmar venta</button>')
   $('#confirmSale').onclick=()=>{
@@ -353,17 +377,18 @@ function estate(){
   const worlds=s.past.length?'<label class="row">Mundo<select id="estateWorld" onchange="chooseEstate(+this.value)"><option value="-1">'+planet(s)+' · Actual</option>'+
     s.past.map((w,i)=>'<option value="'+i+'" '+(estateIndex===i?'selected':'')+'>'+planetNames[i]+' · '+fmt(rentTotal(w))+'/min</option>').join('')+'</select></label>':''
   const options=world.zones.map((q,i)=>q.owner===1?'<option value="'+i+'" '+(z===q?'selected':'')+'>'+q.name+' · '+q.props.length+'/3</option>':'').join('')
-  const buildings=props.map(([name,,income],i)=>'<article class="row"><div>'+name+'<br><b>+'+income+'/min</b></div><button onclick="buy('+i+')">Construir<br><b>'+fmt(propertyCost(i))+' monedas</b></button></article>').join('')
+  const r=rules(world)
+  const buildings=props.map(([name],i)=>'<article class="row"><div>'+name+'<br><b>+'+fmt(rentUnit(i,r))+'/min</b></div><button onclick="buy('+i+')">Construir<br><b>'+fmt(propertyCost(i,r))+' monedas</b></button></article>').join('')
   return worlds+'<label class="row">Colonia<select aria-label="Colonia" onchange="if(estateIndex===-1)sel=+this.value;else estateSector=+this.value;draw()">'+options+'</select></label>'+
-    '<h2>'+z.props.length+' de 3 terrenos</h2><p>Alquilá a los habitantes y mejorá hasta el nivel 3. Si vendés, recuperás el 80 % de lo invertido.</p>'+
+    '<small>'+planet(world)+' · '+r.name+' · Tarifas locales</small><h2>'+z.props.length+' de 3 terrenos</h2><p>Alquilá a los habitantes y mejorá hasta el nivel 3. Si vendés, recuperás el 80 % de lo invertido.</p>'+
     z.props.map(propertyRow).join('')+(z.props.length<3?'<h3>Nueva construcción</h3>'+buildings:'')
 }
 function sync(){
   save();draw()
   if(s.end)window.scrollTo(0,0)
 }
-function spend(n){
-  if(!playing||s.end||!Number.isSafeInteger(n)||n<=0)return false
+function spend(n,atPort=false){
+  if(!playing||(s.end&&!atPort)||!Number.isSafeInteger(n)||n<=0)return false
   settle()
   const missing=n-Math.floor(s.money)
   if(missing>0){
@@ -375,7 +400,7 @@ function spend(n){
 }
 function announce(cue,text){toast(text);radio.action(cue,text)}
 function buy(i){
-  const z=estateZone(),price=propertyCost(i)
+  const z=estateZone(),price=propertyCost(i,rules(estateWorld()))
   if(z.owner!==1||z.props.length>=3||!spend(price))return
   z.props.push({kind:i,rent:false,level:1,invested:price})
   s.stats.onBuildings+=price;s.stats.built++
@@ -385,11 +410,11 @@ function buy(i){
 function upgrade(i){
   const z=estateZone(),p=z.props[i]
   if(!p||z.owner!==1||p.level>=3)return
-  const cost=upgradePrice(p)
+  const cost=upgradePrice(p,rules(estateWorld()))
   if(!spend(cost))return
   p.invested+=cost;p.level++;s.stats.onBuildings+=cost;s.stats.upgraded++
   sync()
-  announce('buy',props[p.kind][0]+' de nivel '+p.level+'. '+(p.rent?'Ahora recibís ':'Si lo alquilás, recibirás ')+fmt(rentIncome(p))+' monedas por minuto.')
+  announce('buy',props[p.kind][0]+' de nivel '+p.level+'. '+(p.rent?'Ahora recibís ':'Si lo alquilás, recibirás ')+fmt(rentIncome(p,rules(estateWorld())))+' monedas por minuto.')
 }
 function rent(i){
   const z=estateZone(),p=z.props[i]
@@ -398,12 +423,12 @@ function rent(i){
   p.rent=!p.rent
   sync()
   const building=['El hábitat','El mercado orbital','La torre solar'][p.kind]
-  announce(p.rent?'rent':'release',p.rent?'Alquiler confirmado en '+z.name+'. '+building+' genera '+fmt(rentIncome(p))+' monedas por minuto.'
+  announce(p.rent?'rent':'release',p.rent?'Alquiler confirmado en '+z.name+'. '+building+' genera '+fmt(rentIncome(p,rules(estateWorld())))+' monedas por minuto.'
     :'Contrato finalizado en '+z.name+'. '+building+' vuelve a estar disponible.')
 }
 function troops(){
   return '<small>Movilización</small><h2>'+soldiers(s.total)+'</h2><div class="roster forces"><div>En armas<b>'+fmt(army())+'</b></div><div>Trabajando<b>'+fmt(s.workers)+'</b></div></div>'+
-    '<p>Tu ejército produce '+fmt(workerIncome*s.workers)+' monedas por minuto.</p>'+
+    '<p>Tu ejército produce '+fmt(rules().workers*s.workers)+' monedas por minuto.</p>'+
     '<label class="row" for="amount">Cantidad a movilizar<input id="amount" inputmode="numeric" type="text" maxlength="15" value="10" oninput="checkAmount()"></label>'+
     '<div class="propertyButtons"><button id="recall" onclick="transfer(-1)">Retirar</button><button id="assign" onclick="transfer(1)">Asignar</button>'+
     '<button onclick="work(-s.workers)" '+(!s.workers?'disabled':'')+'>Todos en armas</button><button onclick="work(army())" '+(!army()?'disabled':'')+'>Todos a trabajar</button></div>'+
@@ -507,7 +532,7 @@ function attack(){
     :d===1?'Soldado, bajá el arma y sumate a nuestro ejército. Tenés un lugar entre nosotros.'
     :offers[s.moves%offers.length]
   $('#transmissionTitle').textContent=z.name
-  $('#targetKind').textContent=z.owner===2?'IA enemiga':'Independiente'
+  $('#targetKind').textContent=z.owner===2?'Custodia · IA':'Independiente'
   $('#yourCount').textContent=fmt(a)
   $('#theirCount').textContent=fmt(d)
   $('#offerText').textContent=offer
@@ -609,11 +634,23 @@ transmission.addEventListener('close',()=>{
   radio.stop()
 })
 // Un turno por propuesta resuelta. No hay refuerzos por abrir menús o recargar.
+function waitTurn(){
+  if(!playing||s.end||s.invasion||!count(2)||dialog.open||transmission.open)return
+  settle()
+  s.moves++;s.worldMoves++
+  const summary=ai()
+  log(summary);sync()
+  announce(s.invasion?'alert':'call',summary)
+  if(s.invasion)$('.threat').scrollIntoView({block:'nearest'})
+}
 function ai(contested){
   const r=rules(),zones=s.zones,enemy=zones.filter(z=>z.owner===2)
   // La guarnición que acaba de sufrir bajas conserva la diferencia exacta.
   for(const z of zones)if(z.owner===0&&z!==contested)z.d+=r.neutral
   if(!enemy.length)return ''
+  const canInvade=!victory(s)||held(s)>1
+  const offensive=s.worldMoves%[4,3,2,2][s.level]===0
+  const shouldStrike=force=>canInvade&&force>0&&(offensive||force>=army()*(.85-.1*s.level))
   const fronts=enemy.filter(z=>z!==contested)
   const budget=r.base+r.extra*(enemy.length-1)
   // Si acaba de librarse batalla en la única base, se reservan los refuerzos.
@@ -623,7 +660,7 @@ function ai(contested){
     const from=zones.indexOf(contested)
     const to=contested.links.find(i=>zones[i].owner===1)
     const reserve=(s.reserve||0)+budget
-    if(to!==undefined&&reserve>army()){
+    if(to!==undefined&&shouldStrike(reserve)){
       s.invasion={from,to,force:reserve}
       s.reserve=0
       return 'La IA envió '+soldiers(reserve)+' de reserva contra '+zones[to].name+'.'
@@ -646,16 +683,24 @@ function ai(contested){
   })
   fronts[weights.indexOf(Math.max(...weights))].d+=pool-distributed
   const summary='La IA sumó '+soldiers(pool)+'.'
+  // Distancia por las rutas existentes hasta la frontera del jugador.
+  const dist=zones.map(z=>z.owner===1?0:Infinity)
+  const queue=zones.filter(z=>z.owner===1)
+  for(const z of queue){
+    const next=dist[zones.indexOf(z)]+1
+    for(const j of z.links)if(dist[j]>next){dist[j]=next;queue.push(zones[j])}
+  }
   let best
   for(const source of fronts){
     const force=Math.floor(source.d*r.deploy/100)
     for(const index of source.links){
       const target=zones[index]
       if(target.owner===2||(target===contested&&target.owner===0))continue
-      const defense=target.owner===1?army():target.d
-      if(force<=defense)continue
-      const priority=target.owner===1?2:1
-      const margin=force-defense
+      const invading=target.owner===1
+      if(invading?!shouldStrike(force):force<=target.d)continue
+      // Además de las ofensivas periódicas, la IA disputa posiciones rentables.
+      const priority=invading?20+target.props.length:15-dist[index]
+      const margin=force-(invading?army():target.d)
       if(!best||priority>best.priority||priority===best.priority&&margin>best.margin)
         best={source,target,force,priority,margin}
     }
@@ -716,9 +761,11 @@ setInterval(()=>{
  if(!playing||!produces(s)||document.hidden)return
  settle()
  $('.stats b').textContent=fmt(s.money)
+ fitStats()
  if(!awards.finance&&s.money>=50000)unlock(s)
  if($('#objectives'))$('#objectives').textContent='Objetivos'+(eligible()?' ✓':'')
  refreshGoals()
+ updateFunding()
 },500)
 function checkpoint(){
   if(playing&&s&&produces(s)){settle();save()}

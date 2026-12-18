@@ -2,66 +2,82 @@
 
 [Jugar a Imperium](https://nachomartinez1996.github.io/Imperium/)
 
-Juego futurista individual contra la computadora. Para instalarlo en Android, abrí el enlace en Chrome y tocá "Instalar Imperium". En iPhone o iPad, abrilo en Safari y elegí Compartir y "Agregar a inicio". El pie de página informa si están disponibles los archivos necesarios para jugar sin conexión.
+Año 2486. En el puerto de Rosario, una boya repite la señal de tu hermana Vera, desaparecida hace doce años. Te llaman Faro. Tenés cien soldados, 800 monedas y una ruta bloqueada por Custodia, la inteligencia que controla los puertos. Tu expedición empieza a orillas del Paraná.
 
-## Cuatro campañas independientes
+Juego individual contra la computadora. Para instalarlo en Android, abrí el enlace en Chrome y tocá "Instalar Imperium". En iPhone o iPad, abrilo en Safari y elegí Compartir y "Agregar a inicio". El pie de página informa si están disponibles los archivos para jugar sin conexión.
+
+## Elegí tu campaña
 
 - **Tierra** usa costas reales y divisiones militares ficticias.
 - **Países ficticios** tiene las fronteras fijas de Nerea.
-- **Mundo aleatorio** genera un mapa nuevo al reiniciar la campaña y conserva ese mismo mapa al continuar.
-- **Odisea** empieza en la Tierra, sigue por Nerea y Asteria y continúa con mundos generados al azar. La dificultad determina la duración del recorrido.
+- **Mundo aleatorio** genera un mapa al comenzar y lo conserva al continuar.
+- **Odisea** es un recorrido de 40 mundos. Va de la Tierra a Nerea y Asteria, y después a 37 mundos de fronteras aleatorias.
 
-Cada campaña tiene su propio guardado. Tocá "Menú" para cambiar de campaña y "Continuar" para retomar una. Para reiniciar una partida, elegí "Nueva campaña" y confirmá "Reemplazar y jugar". Solo se reemplaza la seleccionada. Las anteriores a 1.4.0 conservan su progreso y quedan en su última dificultad.
+Hay cuatro guardados independientes. Tocá "Menú" para cambiar de campaña y "Continuar" para retomar una. "Reemplazar y jugar" reinicia solo la seleccionada. En las primeras tres campañas elegís la dificultad al empezar. En Odisea se determina por el mundo en el que estás.
 
-En Odisea, al completar una etapa podés revisar el resultado antes de avanzar. El siguiente mapa empieza con una base. Conservás las monedas, el ejército, los trabajadores, las colonias, los inmuebles, las mejoras, los alquileres y las estadísticas. Los territorios anteriores siguen produciendo. Administralos desde el selector de mundo en Propiedades o revisá sus mapas finales en Estadísticas. Los rivales aumentan sus guarniciones y refuerzos en cada etapa. Si perdés el último sector del mundo actual, termina la campaña.
+## Odisea
 
-## Dificultad
+Cada tramo dura diez mundos. Incluso dentro del mismo tramo cambian el precio de los soldados, las construcciones, las mejoras, los alquileres, la producción, las metas y las fuerzas enemigas. Estos importes en monedas corresponden al inicio de cada tramo.
 
-Se elige al iniciar la campaña y queda fija. La tabla muestra los precios en monedas y el refuerzo base por turno en el primer mundo.
+| Mundos | Dificultad | Soldado | Hábitat | Alquiler del hábitat por minuto | Transbordador |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 a 10 | Fácil | 7 | 240 | 54 | 100.000 |
+| 11 a 20 | Normal | 23 | 600 | 82 | 1.783.000 |
+| 21 a 30 | Difícil | 47 | 1.326 | 119 | 7.770.000 |
+| 31 a 40 | Extremo | 80 | 2.652 | 164 | 20.538.000 |
 
-| Nivel | Mundos de Odisea | Soldado | Hábitat | Mercado orbital | Torre solar | Refuerzos de la IA |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Fácil | 10 | 7 | 240 | 600 | 1.200 | 60 |
-| Normal | 20 | 10 | 300 | 750 | 1.500 | 120 |
-| Difícil | 30 | 14 | 390 | 975 | 1.950 | 220 |
-| Extremo | 40 | 20 | 510 | 1.275 | 2.550 | 350 |
+**Antes de ganar**, consultá "Objetivos" para ver cuánto cuesta el próximo viaje, cuánto te falta y una estimación del tiempo de ahorro con tus ingresos actuales.
 
-La IA concentra sus refuerzos cerca de las fronteras. También se refuerzan los independientes. Cuando superás tu máximo de soldados por encima de 200, los rivales movilizan defensores adicionales. Antes de reclutar, podés ver cuánto aumentaría cada guarnición. Reponer bajas y reasignar trabajadores no disparan esa respuesta.
+**Después de ganar**, elegí "Seguir jugando" para administrar tus propiedades, reclutar y, si ganaste por economía, completar la conquista militar. Podés volver al resultado con el botón junto a la victoria. Tu última base queda protegida después de ganar. Las demás siguen en disputa.
+
+**Cuando decidas partir**, comprá el transbordador desde el resultado. La compra queda guardada aunque vuelvas al mapa o cierres el juego. Confirmá el despegue cuando estés listo. Cada uno de los 39 viajes consume un transbordador. El último cuesta 31.986.000 monedas. En el mundo 40 podés seguir jugando después del desenlace.
+
+Los soldados, trabajadores, monedas y estadísticas pasan al siguiente mundo. Cada colonia anterior sigue produciendo con sus propias tarifas. Podés construir, mejorar, alquilar y vender en esos mundos desde "Propiedades". Sus mapas quedan en "Estadísticas". Al despegar se cierran las batallas del mundo que dejás.
+
+### Bitácora y cartas de viaje
+
+Cada mundo tiene un capítulo y cada sector un relato. Los primeros tres mapas tienen historias locales propias. En los demás se combinan testimonios de cada tramo con un objeto de la historia del planeta. Desde "Bitácora" podés volver a los capítulos, sectores y cartas anteriores.
+
+Hay 18 cartas de viaje. Una carta modifica el saldo, los soldados en armas o la guarnición de Custodia al llegar a cada nuevo mundo. Se priorizan las cartas menos usadas y se excluyen las que no tendrían efecto. Podés recibir, por ejemplo, un pago por transportar correo o perder tropas que se quedan en una estación de relevo. El juego guarda el efecto exacto con el mapa. Volver a abrirlo o escuchar la narración no vuelve a aplicarlo.
 
 ## Dos caminos a la victoria
 
-**Militar.** Al dominar los 15 sectores ganás automáticamente. Atacá un sector conectado por una ruta. Si acepta la rendición, los defensores se suman a tus filas. Si la rechaza, los ejércitos combaten por diferencia. Con 200 en armas contra 50 quedan 150. Los trabajadores se mantienen al margen. Podés reclutar o retirar trabajadores antes de resolver un ataque de la IA.
+**Militar.** Ganás al dominar los 15 sectores. Atacá un sector conectado por una ruta. Si acepta rendirse, sus defensores se suman a tus filas. Si rechaza la oferta, los ejércitos combaten por diferencia. Con 200 en armas contra 50 quedan 150. Los trabajadores se mantienen al margen.
 
-**Económica.** Desde "Objetivos" podés declarar la victoria al controlar al menos 8 sectores y tener 6 propiedades alquiladas de nivel 2 o 3 en el mundo actual, además de cumplir estas metas simultáneas. Primero resolvé cualquier defensa pendiente.
+**Económica.** Desde "Objetivos" podés declarar la victoria al controlar al menos 8 sectores y tener 6 propiedades alquiladas de nivel 2 o 3 en el mundo actual. Al mismo tiempo debés alcanzar la renta local y la reserva de monedas indicadas. Primero resolvé cualquier defensa pendiente. En las campañas de un solo mundo se aplican estos valores.
 
-| Dificultad | Renta local por minuto | Reserva de monedas |
-| --- | ---: | ---: |
-| Fácil | 800 | 5.000 |
-| Normal | 1.500 | 10.000 |
-| Difícil | 2.400 | 18.000 |
-| Extremo | 3.600 | 30.000 |
+| Nivel | Soldado | Hábitat | Mercado orbital | Torre solar | Renta local por minuto | Reserva de monedas |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fácil | 7 | 240 | 600 | 1.200 | 800 | 5.000 |
+| Normal | 10 | 300 | 750 | 1.500 | 1.500 | 10.000 |
+| Difícil | 14 | 390 | 975 | 1.950 | 2.400 | 18.000 |
+| Extremo | 20 | 510 | 1.275 | 2.550 | 3.600 | 30.000 |
 
-Cada mundo posterior de Odisea aumenta la renta requerida en 100 por minuto y la reserva en el 50 % de la meta inicial. Podés combinar vías de victoria durante el viaje. El informe de cada etapa y el resultado final quedan accesibles en el juego.
+## El turno de Custodia
+
+La IA actúa al resolverse un ataque o cuando elegís "Pasar turno". Busca rutas hacia tus fronteras y da prioridad a tus sectores con edificios. Puede atacar incluso con menos soldados. Podés reclutar y retirar trabajadores antes de resolver la defensa. Si perdés una zona, también perdés sus propiedades. Perder la última base antes de la victoria termina la campaña.
+
+Las guarniciones dependen de la dificultad, la etapa, la posición del sector y el tamaño de tu ejército al llegar. La IA y los independientes se refuerzan por turno. Si superás tu máximo de soldados por encima de 200, los rivales movilizan defensores adicionales. Antes de reclutar podés ver cuánto aumentará cada guarnición. Reponer bajas y reasignar trabajadores no disparan esa respuesta.
 
 ## Ejército, producción y construcción
 
 En "Ejército" escribí una cantidad entera positiva y tocá "Asignar" para pasar soldados al trabajo o "Retirar" para que vuelvan a combatir. También podés movilizarlos a todos. El reclutamiento tiene un campo independiente, con precio total y botón "Máx.".
 
-Empezás con 800 monedas y 100 soldados. Ganás 120 monedas por minuto más 20 por sector y 4 por trabajador. Cada sector admite tres propiedades. Los alquileres de nivel 1 producen 60, 180 o 420 monedas por minuto según el inmueble. La mejora al nivel 2 cuesta el 60 % del precio base y duplica la renta inicial. La mejora al nivel 3 cuesta el precio base y triplica la renta inicial. Al vender, recuperás el 80 % de lo invertido, con las mejoras incluidas. Se conserva el precio histórico de los edificios anteriores a esta actualización.
+Al empezar ganás 120 monedas por minuto más 20 por sector y 4 por trabajador. Cada sector admite tres propiedades. La mejora al nivel 2 cuesta el 60 % del precio local de construcción y duplica la renta. La mejora al nivel 3 cuesta el precio completo y triplica la renta inicial. Al vender recuperás el 80 % del dinero invertido, incluidas las mejoras.
 
-La producción se calcula con el reloj del dispositivo y sigue mientras la campaña está en curso, incluso al cerrar el juego o cambiar de campaña. La IA solo actúa durante tus turnos. Los resultados definitivos quedan congelados.
+La producción usa el reloj del dispositivo y sigue al cerrar el juego, cambiar de campaña o ganar. La derrota detiene la producción. La IA espera tu turno.
 
 ## Logros, estadísticas y copias
 
-Los 13 logros se conservan en el dispositivo aunque reinicies una campaña. Las estadísticas muestran combates, bajas, rendiciones, defensas, producción, gastos, alquileres y ventas. Las partidas migradas conservan sus turnos. Los contadores nuevos registran las acciones a partir de la actualización.
+Los 13 logros se conservan en el dispositivo aunque reinicies una campaña. Las estadísticas muestran combates, bajas, rendiciones, defensas, producción, gastos, alquileres y ventas. Las partidas de versiones anteriores conservan los turnos y las inversiones ya realizadas. Una Odisea antigua pasa a la dificultad de su mundo y mantiene el mapa actual. Los viajes ya hechos quedan saldados. Si completaste una ruta anterior de 10, 20 o 30 mundos, podés continuar desde esa victoria.
 
-En "Ajustes" podés descargar las partidas y los logros en un archivo JSON. Para restaurar, importá la copia y elegí las campañas. Se valida el archivo completo, se combinan los logros y se guarda una copia previa local. Las campañas no seleccionadas quedan intactas. Sin cuentas ni sincronización remota. Borrar los datos del sitio elimina las partidas y copias locales. Guardá el archivo descargado en otro lugar.
+En "Ajustes" podés descargar las partidas y los logros en un archivo JSON. Para restaurar, importá la copia y elegí las campañas. Se admiten las copias de las versiones 1.4 y 1.5. Se valida el archivo completo, se combinan los logros y se guarda una copia previa local. Las campañas no seleccionadas quedan intactas. Sin cuentas ni sincronización remota. Borrar los datos del sitio elimina las partidas y copias locales. Guardá el archivo descargado en otro lugar.
 
 ## Aplicación y audio
 
 "Compartir" incluye QR local, enlace, mensaje con enlace y el menú para compartir del dispositivo cuando está disponible. Los enlaces apuntan al juego público. "Contacto y sugerencias" permite preparar y copiar un mensaje o abrir el correo. El envío queda a cargo del usuario.
 
-"Ajustes" ofrece tema claro, oscuro o del sistema. La música original "Pulso orbital" (160 BPM, 96 segundos) se reproduce en bucle y se pausa en segundo plano. Podés regularla desde "Audio" y activar efectos, voces y narración de acciones por separado. Para escuchar diálogos sin conexión, elegí voces locales.
+"Ajustes" ofrece tema claro, oscuro o del sistema. La música original "Pulso orbital" (160 BPM, 96 segundos) se reproduce en bucle y se pausa en segundo plano. Podés regularla desde "Audio" y activar efectos, voces y narración de acciones por separado. Con "Leer" podés escuchar el texto de la pantalla y con "Parar" detenés la lectura. Para escuchar historias y diálogos sin conexión, elegí voces locales en el dispositivo.
 
 ## Desarrollo y publicación
 
