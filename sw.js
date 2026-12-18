@@ -1,4 +1,4 @@
-const version='imperium-1.0.0'
+const version='imperium-1.0.1'
 self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(['./','index.html','manifest.json','192.png','512.png'])))
 self.onmessage=e=>{if(e.data==='activar')self.skipWaiting()}
 self.onactivate=e=>e.waitUntil(Promise.all([clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('imperium-')&&k!==version).map(k=>caches.delete(k))))]))
