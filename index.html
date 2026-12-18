@@ -64,21 +64,57 @@ body:has(dialog[open]){overflow:hidden}
 .propertyButtons button{font-size:13px}.stats b{font-size:clamp(13px,4vw,16px)}}
 @media(max-width:345px){.mapHeader small{font-size:10px}.levels button{font-size:12px}.mapHeader button{font-size:12px}}
 @media(hover:none){.choice:not(.on):hover{border-color:var(--line);background:#101c32dd}}
+#home .choice{gap:12px;min-height:70px}
+#home .choice em{font:600 11px system-ui;font-style:normal;padding:4px 7px;border-radius:7px;white-space:nowrap}
+#home .choice .won{background:#382e18;color:#ffda82}
+#home .choice .lost{background:#392036;color:#ff9cae}
+#home .choice .active{background:#124244;color:var(--a)}
+#home .choice .empty{color:#9dadc6}
+#home .choice small{font-size:12px}
+#home .worldActions{padding-top:9px}
+.restart{width:100%;margin-top:10px;background:transparent;color:#cad6ea}
+#newWorld,#continueWorld{font-size:15px;padding-inline:7px}
+#confirmNew{background:#ffb6a6;color:#401525}
+.result{border:1px solid var(--line);padding:19px;border-radius:18px;margin-top:10px}
+.result.win{background:linear-gradient(130deg,#11403f,#102242);border-color:#27837a}
+.result.loss{background:linear-gradient(130deg,#402339,#102242);border-color:#7f4355}
+.result.loss small,.result.loss b{color:var(--r)}
+.result h1{margin:10px 0 4px;letter-spacing:-.8px;font-size:clamp(26px,4vw,42px)}
+.result p{margin:5px 0 10px;color:#e4f1fa}
+.result .summary{font-size:13px;color:#bbcfde}
+.finalMap{margin:12px 0}.finalMap .map svg{min-width:0}
+.report article{font-size:14px;margin-top:6px}.report button{margin-top:10px}
+@media(max-width:405px){#home .choice{gap:8px;padding-inline:10px;min-height:63px}#home .choice small{font-size:11px}#home .choice span{font-size:16px}#home .choice em{padding:3px 5px;font-size:10px}}
+@media(max-width:345px){#home .choice i{font-size:20px}#home .choice span{font-size:15px}}
+#audioPanel .track{border:1px solid #29695f;background:#0f302f88;border-radius:14px;margin:4px 0 12px;padding:12px}
+.track p{margin:4px 0 12px;font-size:13px;color:#b4ced1}
+.track #musicStatus:empty{display:none}.track #musicStatus{margin:0}
+#previewMusic{padding:7px 10px}
+#voiceOptions[hidden]{display:none}
 </style>
 <header><strong><svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"><rect width="512" height="512" fill="#081328"/><path fill="#76ffe0" d="M256 71 435 368 256 277 77 368ZM256 160 177 277 256 236 335 277Z" fill-rule="evenodd"/><path fill="#819eff" d="m256 310 96 49-96 64-96-64Z"/></svg>
 IMPERIUM</strong><div><button id="install" hidden>Instalar</button> <button id="audioButton"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 5 9H2v6h3l6 5Z M15 8q4 4 0 8 M18 4q8 8 0 16"/></svg>Audio</button> <button onclick="help()">Guía</button> <button onclick="home()" id="menu" hidden>Menú</button></div></header>
-<main></main><footer>IMPERIUM　 /　 v1.2.0　 ·　 <span id="status">Guardado local</span></footer><dialog></dialog><div id="notice" role="status"></div>
+<main></main><footer>IMPERIUM　 /　 v1.3.0　 ·　 <span id="status">Guardado local</span></footer><dialog></dialog><div id="notice" role="status"></div>
 <dialog id="audioPanel" aria-labelledby="audioTitle">
   <div class="row"><div><small>Comunicaciones</small><h2 id="audioTitle">Audio</h2></div><button onclick="this.closest('dialog').close()" autofocus>Listo</button></div>
-  <div class="row"><label for="volume">Volumen</label><output for="volume"></output></div>
+  <div class="row"><label for="volume">Volumen general</label><output for="volume"></output></div>
   <input type="range" min="0" max="100" step="5" id="volume">
+  <section class="track">
+    <div class="row"><label class="toggle"><input type="checkbox" id="music">Música de fondo</label><button id="previewMusic">Probar</button></div>
+    <p>Pulso orbital · 160 BPM</p>
+    <div class="row"><label for="musicLevel">Volumen de la música</label><output for="musicLevel" id="musicPercent"></output></div>
+    <input type="range" id="musicLevel" min="0" max="100" step="5">
+    <p id="musicStatus" role="status"></p>
+  </section>
   <label class="toggle"><input type="checkbox" id="voice">Voces</label>
+  <div id="voiceOptions">
   <label class="toggle secondary"><input type="checkbox" id="reports">Narrar acciones e informes</label>
   <label for="command">Tu mando</label>
   <div class="row voiceRow"><select id="command"></select><button data-test-voice="command" aria-label="Probar voz de tu mando">Probar</button></div>
   <label for="defense">Defensores</label>
   <div class="row voiceRow"><select id="defense"></select><button data-test-voice="defense" aria-label="Probar voz de los defensores">Probar</button></div>
   <p id="voiceStatus" role="status"></p>
+  </div>
   <div class="row effectsRow"><label class="toggle"><input type="checkbox" id="effects">Efectos de sonido</label><button id="testEffect" aria-label="Probar efectos">Probar</button></div>
 </dialog>
 <dialog id="transmission" aria-labelledby="transmissionTitle">
@@ -121,8 +157,93 @@ const radio=window.imperiumRadio || {
   stop(){}, speak(){}, effect(){}, action(){}, reports:()=>false, canSpeak:()=>false
 }
 if(!window.imperiumRadio)$('#audioButton').onclick=()=>modal('<h2>Audio no disponible</h2><p>Volvé a abrir Imperium con conexión para descargar el audio. Podés seguir jugando con los mensajes en pantalla.</p>')
-let s,mode=0,playing=false,tab=0,sel=1,timer,zoom=false
-try{s=JSON.parse(localStorage.getItem(key));mode=s?.mode||0}catch{}
+let s=null,mode=0,playing=false,tab=0,sel=1,timer,zoom=false
+// Una clave por mundo. La clave de la versión 1.2 se conserva como respaldo.
+const slotKey=i=>'imperium.campaign.'+i
+const lastWorld='imperium.selectedWorld'
+const slots=modes.map(()=>null)
+const versions=modes.map(()=>null)
+const pendingWrites=new Set()
+let storageWarning=false
+function warnStorage(){
+  storageWarning=true
+  $('#status').textContent='Guardado solo en esta sesión'
+}
+function parseSlot(raw){
+  if(!raw)return null
+  try{
+    const value=JSON.parse(raw)
+    if(Number.isInteger(value?.mode)&&modes[value.mode]&&value.zones?.length===15)return value
+  }catch{}
+  return null
+}
+function refreshSlot(i){
+  if(pendingWrites.has(i))return false
+  try{
+    const raw=localStorage.getItem(slotKey(i))
+    if(raw===versions[i])return false
+    const game=parseSlot(raw)
+    if(raw&&game?.mode!==i){warnStorage();return false}
+    versions[i]=raw
+    slots[i]=game
+    return true
+  }catch{warnStorage();return false}
+}
+function writeSlot(game){
+  const i=game.mode
+  slots[i]=game
+  try{
+    const raw=JSON.stringify(game)
+    localStorage.setItem(slotKey(i),raw)
+    versions[i]=raw
+    pendingWrites.delete(i)
+  }catch{
+    pendingWrites.add(i)
+    warnStorage()
+  }
+}
+function rememberWorld(){
+  try{localStorage.setItem(lastWorld,String(mode))}catch{}
+}
+function loadSlots(){
+  modes.forEach((_,i)=>refreshSlot(i))
+  try{
+    const old=parseSlot(localStorage.getItem(key))
+    if(old&&!slots[old.mode]&&localStorage.getItem(slotKey(old.mode))===null)writeSlot(old)
+    const last=localStorage.getItem(lastWorld)
+    const first=slots.findIndex(Boolean)
+    mode=last!==null&&modes[Number(last)]?Number(last):old?.mode??Math.max(0,first)
+  }catch{warnStorage()}
+}
+loadSlots()
+function save(){
+  if(!s)return
+  if(refreshSlot(s.mode)){
+    queueMicrotask(()=>changedElsewhere(s?.mode))
+    return
+  }
+  s.focus=sel
+  writeSlot(s)
+}
+function changedElsewhere(i){
+  if(!Number.isInteger(i)||mode!==i)return
+  playing=false
+  s=null
+  document.querySelectorAll('dialog[open]').forEach(el=>el.close())
+  home()
+  toast('La campaña cambió en otra ventana. Abrila de nuevo para ver el último guardado.')
+}
+window.addEventListener('storage',event=>{
+  for(let i=0;i<modes.length;i++){
+    if((event.key===slotKey(i)||event.key===null)&&refreshSlot(i)){
+      if(playing&&s?.mode===i){changedElsewhere(i);return}
+      if(!playing){
+        if(mode===i&&dialog.open)dialog.close()
+        home()
+      }
+    }
+  }
+})
 // La dificultad de una campaña se guarda junto con su progreso.
 const levels=[
   {name:'Fácil',  first:50,  base:60,  extra:8,  neutral:5,  aiShare:25, localShare:15, odds:42, deploy:55},
@@ -131,7 +252,7 @@ const levels=[
   {name:'Extremo',first:120, base:350, extra:40, neutral:30, aiShare:75, localShare:55, odds:8, deploy:85}
 ]
 const rules=()=>levels[s.level]||levels[1]
-let newLevel=levels[s?.level]?s.level:1
+let newLevel=slots[mode]?.level??1
 function levelInfo(level){
   const r=levels[level]
   return 'La IA suma '+r.base+' soldados por turno y '+r.extra+' por zona extra. Cada zona independiente suma '+r.neutral+'.'
@@ -183,10 +304,10 @@ function casualties(attackers,defending){
 function keepInArms(remaining){
   s.total=s.workers+remaining
 }
-function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{$('#status').textContent='Sin guardado · habilitá almacenamiento'}}
 function toast(msg){$('#notice').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#notice').textContent='',4200)}
+dialog.addEventListener('close',()=>{if(!dialog.open)dialog.replaceChildren()})
 function modal(body){dialog.innerHTML=body+'<button style="width:100%;margin-top:10px" onclick="dialog.close()">Cerrar</button>';dialog.showModal()}
-function help(){modal(`<small>Manual de campaña</small><h2>Dominá los 15 sectores</h2><p>Elegí un sector conectado al tuyo por una ruta. Celeste indica tu dominio, gris un territorio independiente y rojo la IA. Deslizá el mapa para recorrerlo.</p><p>Elegí el nivel en el menú o tocá la dificultad en el mapa para cambiarla. Cada turno, la IA suma refuerzos según su nivel y territorios. Los países independientes también crecen. Si superás tu máximo de tropas a partir de 200, los rivales movilizan más defensores. Reponer bajas no dispara esa respuesta.</p><p>Al tocar "Atacar" escuchás la oferta de rendición. Si cancelás antes de enviarla, conservás el turno. Los defensores tienen más probabilidades de aceptar si los superás en número. Los sectores de la IA suelen resistir más que los independientes.</p><p>Si se rinden, ganás el territorio y sumás a todos los defensores sin bajas. Si rechazan tu oferta, combatís automáticamente con los soldados en armas. Con 200 en armas contra 50, quedan 150. Los trabajadores no participan en el combate. Un empate elimina ambos ejércitos sin cambiar la frontera. Con menos tropas, reducís la defensa rival.</p><p>Después de cada propuesta enviada, la IA intenta expandirse. Si anuncia un ataque, podés reclutar y movilizar trabajadores antes de resolver la defensa. Es otra batalla, con sus propias bajas. Al perder una región también perdés sus edificios. Si perdés la última, termina la campaña.</p><p>En Ejército podés reclutar y asignar soldados a producción. Al empezar, ganás ${baseIncome+sectorIncome} monedas por minuto. Cada sector adicional aporta ${sectorIncome} y cada trabajador suma ${workerIncome} por minuto. Alquilá tus propiedades para aumentar tus ingresos. Si las vendés, recuperás el 80 % del precio y finaliza el alquiler. Los ingresos continúan al cerrar el juego según el reloj del dispositivo.</p><p>En Audio podés elegir las voces, probarlas y ajustar los efectos. Si desactivás la narración de acciones, vas a seguir escuchando las conversaciones.</p><p>En Android abrí el sitio en Chrome y elegí "Instalar aplicación" o "Agregar a pantalla principal".</p>`)}
+function help(){modal(`<small>Manual de campaña</small><h2>Dominá los 15 sectores</h2><p>Tierra, Países ficticios y Mundo aleatorio tienen guardados independientes en este dispositivo. Tocá "Menú" para cambiar de mundo sin perder tu progreso. Si empezás otra campaña del mismo tipo, te pediremos confirmación.</p><p>Cuando conquistás los 15 sectores, ganás la campaña. Podés volver al mapa final desde "Ver resultado".</p><p>Elegí un sector conectado al tuyo por una ruta. Celeste indica tu dominio, gris un territorio independiente y rojo la IA. Deslizá el mapa para recorrerlo.</p><p>Elegí el nivel en el menú o tocá la dificultad en el mapa para cambiarla. Cada turno, la IA suma refuerzos según su nivel y territorios. Los países independientes también crecen. Si superás tu máximo de tropas a partir de 200, los rivales movilizan más defensores. Reponer bajas no dispara esa respuesta.</p><p>Al tocar "Atacar" aparece la oferta de rendición. Si activaste las voces, también la escuchás. Si cancelás antes de enviarla, conservás el turno. Los defensores tienen más probabilidades de aceptar si los superás en número. Los sectores de la IA suelen resistir más que los independientes.</p><p>Si se rinden, ganás el territorio y sumás a todos los defensores sin bajas. Si rechazan tu oferta, combatís automáticamente con los soldados en armas. Con 200 en armas contra 50, quedan 150. Los trabajadores no participan en el combate. Un empate elimina ambos ejércitos sin cambiar la frontera. Con menos tropas, reducís la defensa rival.</p><p>Después de cada propuesta enviada, la IA intenta expandirse. Si anuncia un ataque, podés reclutar y movilizar trabajadores antes de resolver la defensa. Es otra batalla, con sus propias bajas. Al perder una región también perdés sus edificios. Si perdés la última, termina la campaña.</p><p>En Ejército podés reclutar y asignar soldados a producción. Al empezar, ganás ${baseIncome+sectorIncome} monedas por minuto. Cada sector adicional aporta ${sectorIncome} y cada trabajador suma ${workerIncome} por minuto. Alquilá tus propiedades para aumentar tus ingresos. Si las vendés, recuperás el 80 % del precio y finaliza el alquiler. Los ingresos continúan al cerrar el juego según el reloj del dispositivo.</p><p>La música de fondo suena mientras jugás. En Audio podés regular su volumen, apagarla o activar las voces y los efectos por separado.</p><p>En Android abrí el sitio en Chrome y elegí "Instalar aplicación" o "Agregar a pantalla principal".</p>`)}
 function globe(){
 const c=$('canvas'),ctx=c.getContext('2d'),m=document.createElement('canvas');m.width=1080;m.height=540
 let a=m.getContext('2d');a.fillStyle='white';a.fill(new Path2D(land));let data=a.getImageData(0,0,1080,540).data
@@ -198,11 +319,81 @@ ctx.fillStyle=solid?mode===1?'#ac9aff':mode?'#ffbd75':'#64f3df':'#3683da';ctx.gl
 ctx.globalAlpha=1
 for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(0,0,k===2?365:265+k*24,k===2?110:265+k*24,-.45,0,7);ctx.strokeStyle=['#7ceaff','#4674a7','#a7bfff'][k];ctx.lineWidth=k===1?1:2;ctx.stroke()}
 for(let t of [0,2.85,4.1]){ctx.save();ctx.rotate(-.45);ctx.beginPath();ctx.arc(365*Math.cos(t),110*Math.sin(t),7,0,7);ctx.fillStyle='white';ctx.fill();ctx.restore()}}
-function home(){radio.stop();$('#notice').textContent='';playing=false;$('#menu').hidden=true;main.innerHTML=`<section id="home"><canvas width="700" height="700"></canvas><div><small>Año 2486　 /　 Individual contra IA</small><h1>Elegí tu mundo</h1><p>Fundá colonias, movilizá tus tropas y conquistá 15 sectores.</p>${s&&!s.end?'<button class="primary" style="margin-bottom:16px" onclick="resume()">Continuar · '+modes[s.mode]+' · '+rules().name+' ('+count(1)+'/15)</button>':''}${modes.map((n,i)=>`<button class="choice ${mode===i?'on':''}" onclick="mode=${i};home()"><i>${['◎','◈','⚄'][i]}</i><span>${n}<small>${['Mapamundi real dividido en regiones','Fronteras fijas del planeta Nerea','Nuevas fronteras en cada partida'][i]}</small></span>${mode===i?'◉':'○'}</button>`).join('')}<small>Dificultad de la nueva campaña</small><div id="newLevels">${levelButtons(newLevel,'chooseLevel')}</div><p id="description">${levelInfo(newLevel)}</p><button class="primary" onclick="start()">Nueva campaña　→</button></div></section>`;globe()}
+const held=game=>game.zones.filter(z=>z.owner===1).length
+const difficulty=game=>(levels[game.level]||levels[1]).name
+function slotStatus(game){
+  if(!game)return 'Sin iniciar'
+  if(game.end)return held(game)===15?'Victoria':'Derrota'
+  return game.invasion?'En defensa':'En curso'
+}
+function card(name,i){
+  const game=slots[i]
+  const state=slotStatus(game)
+  const details=game?difficulty(game)+' · '+held(game)+'/15 sectores · '+game.moves+(game.moves===1?' turno':' turnos'):
+    ['Mapamundi con regiones reales','Fronteras fijas de Nerea','Un mapa nuevo en cada campaña'][i]
+  return '<button class="choice '+(mode===i?'on':'')+'" data-world="'+i+'" aria-pressed="'+(mode===i)+'" onclick="chooseWorld('+i+')">'+
+    '<i aria-hidden="true">'+['◎','◈','⚄'][i]+'</i><span>'+name+'<small>'+details+'</small></span>'+
+    '<em class="'+(!game?'empty':!game.end?'active':held(game)===15?'won':'lost')+'">'+state+'</em></button>'
+}
+function difficultyPicker(){
+  return '<small>Dificultad de la nueva campaña</small><div id="newLevels">'+levelButtons(newLevel,'chooseLevel')+'</div><p id="description">'+levelInfo(newLevel)+'</p>'
+}
+function chooseWorld(i){
+  if(playing||!modes[i])return
+  mode=i
+  newLevel=slots[i]?.level??1
+  rememberWorld()
+  home()
+}
+function home(){
+  radio.stop()
+  radio.setGame?.(false)
+  if(playing&&s){
+    mode=s.mode
+    if(!s.end){settle();save()}
+    newLevel=s.level
+  }
+  s=null
+  playing=false
+  $('#notice').textContent=''
+  $('#menu').hidden=true
+  modes.forEach((_,i)=>refreshSlot(i))
+  const game=slots[mode]
+  const actions=game?
+    '<button class="primary" id="continueWorld" onclick="resume()">'+(game.end?'Ver resultado':'Continuar')+' · '+modes[mode]+'</button>'+
+    '<button class="restart" id="newWorld" onclick="start()">Nueva campaña en '+modes[mode]+'</button>':
+    difficultyPicker()+'<button class="primary" id="newWorld" onclick="start()">Nueva campaña · '+modes[mode]+'</button>'
+  main.innerHTML='<section id="home"><canvas aria-hidden="true" width="700" height="700"></canvas><div>'+
+    '<small>Año 2486　 /　 Individual contra IA</small><h1>Elegí tu mundo</h1>'+
+    '<p>Cada mundo guarda su propia campaña.</p>'+
+    modes.map(card).join('')+'<div class="worldActions">'+actions+'</div></div></section>'
+  globe()
+}
+function start(){
+  if(playing)return
+  if(refreshSlot(mode)){home();return}
+  const game=slots[mode]
+  if(!game){fresh();return}
+  newLevel=game.level??1
+  const selected=mode
+  const detail=slotStatus(game)+' · '+held(game)+'/15 sectores · '+difficulty(game)
+  modal('<small>'+detail+'</small><h2>¿Reemplazar la campaña de '+modes[selected]+'?</h2>'+
+    '<p>Se perderá '+(game.end?'el resultado':'el progreso')+' de este mundo. Las otras dos campañas se conservan.</p>'+
+    difficultyPicker()+'<button class="primary" id="confirmNew">Reemplazar y jugar</button>')
+  const back=dialog.lastElementChild
+  back.textContent='Cancelar'
+  back.focus()
+  $('#confirmNew').onclick=()=>{
+    if(!dialog.open||playing||mode!==selected||slots[selected]!==game)return
+    if(refreshSlot(selected)){changedElsewhere(selected);return}
+    dialog.close()
+    fresh()
+  }
+}
 const names='Argentina|Brasil|Andes|México|Canadá|Europa|Magreb|África austral|Oriente|Siberia|India|China|Japón|Oceanía|Indonesia'.split('|')
 const points=[[364,361],[419,297],[311,277],[261,189],[228,76],[570,100],[544,191],[611,326],[682,177],[817,69],[774,211],[859,146],[961,149],[940,335],[883,266]]
-function start(){if(s&&!s.end)modal('<h2>¿Reemplazar tu campaña?</h2><p>Se borrará el progreso anterior. Vas a jugar en nivel '+levels[newLevel].name+'.</p><button class="primary" onclick="dialog.close();fresh()">Reemplazar y jugar</button>');else fresh()}
 function fresh(){
+playing=false
 let seed=mode===1?372:Math.floor(Math.random()*1e8),rand=()=> (seed=seed*16807%2147483647)/2147483647
 let zones=points.map(([x,y],i)=>({x:mode?Math.round(65+i%5*212+rand()*102):x,y:mode?Math.round(52+Math.floor(i/5)*147+rand()*72):y,name:mode?'Vega Oris Altair Cyra Thera Elara Sion Kael Vesta Nyx Lyra Eos Talos Nova Argo'.split(' ')[i]:names[i],owner:i===0?1:i===(mode?14:12)?2:0,d:i===1?levels[newLevel].first:levels[newLevel].first-30+10*Math.floor(rand()*7),props:[],links:[]}))
 // Minimum spanning tree plus local routes
@@ -231,7 +422,24 @@ function settle(){
  s.last=now
  if(elapsed>=5000&&gain>=20*60000)toast('Producción acumulada · +'+fmt(gain/60000)+' monedas')
 }
-function resume(){prepareCampaign();playing=true;tab=0;zoom=false;$('#menu').hidden=false;settle();save();draw()}
+function resume(){
+  if(playing)return
+  refreshSlot(mode)
+  s=slots[mode]
+  if(!s){home();return}
+  prepareCampaign()
+  playing=true
+  tab=0
+  zoom=false
+  sel=s.zones[s.focus]?s.focus:1
+  newLevel=s.level
+  rememberWorld()
+  $('#menu').hidden=false
+  if(!s.end){settle();save()}
+  draw()
+  window.scrollTo(0,0)
+  radio.setGame?.(!s.end)
+}
 function cell(z){
 let p=[[8,8],[1072,8],[1072,478],[8,478]]
 for(let b of s.zones){if(b===z)continue
@@ -241,7 +449,7 @@ if((u<=0)!=(v<=0))out.push(a.map((n,k)=>n+(c[k]-n)*u/(u-v)));return out})}
 return p.map(a=>a.join(',')).join(' ')}
 function map(){
 let color=['#899dc4','#61ffda','#ff798f'],zz=s.zones
-return `<div class="row mapHeader"><div><small>${modes[s.mode]}</small><small>${s.moves} ${s.moves===1?'turno':'turnos'}</small></div><button class="levelLink" onclick="changeLevel()" aria-label="Cambiar dificultad. Nivel ${rules().name}">${rules().name} ▾</button><button onclick="zoom=!zoom;draw()">${zoom?'Reducir':'Ampliar'}</button></div><div class="map"><svg viewBox="0 0 1080 486" style="${zoom?'min-width:940px':''}"><defs><clipPath id="earth"><path d="${s.mode?'':land}"/></clipPath></defs><g ${s.mode?'':'clip-path="url(#earth)"'}>${zz.map((z,i)=>`<polygon data-i="${i}" points="${cell(z)}" fill="${color[z.owner]}" fill-opacity="${i===sel?.78:.38}" stroke="#142342" stroke-width="3"/>`).join('')}</g>
+return `<div class="row mapHeader"><div><small>${modes[s.mode]}</small><small>${s.moves} ${s.moves===1?'turno':'turnos'}</small></div><button class="levelLink" ${s.end?'hidden':''} onclick="changeLevel()" aria-label="Cambiar dificultad. Nivel ${rules().name}">${rules().name} ▾</button><button onclick="zoom=!zoom;draw()">${zoom?'Reducir':'Ampliar'}</button></div><div class="map"><svg viewBox="0 0 1080 486" style="${zoom?'min-width:940px':''}"><defs><clipPath id="earth"><path d="${s.mode?'':land}"/></clipPath></defs><g ${s.mode?'':'clip-path="url(#earth)"'}>${zz.map((z,i)=>`<polygon data-i="${i}" points="${cell(z)}" fill="${color[z.owner]}" fill-opacity="${i===sel?.78:.38}" stroke="#142342" stroke-width="3"/>`).join('')}</g>
 ${zz.map((a,i)=>a.links.filter(j=>j>i).map(j=>`<path pointer-events="none" d="M${a.x} ${a.y}L${zz[j].x} ${zz[j].y}" stroke="#d4e6ff99" stroke-width="3" stroke-dasharray="7 6"/>`).join('')).join('')}
 ${zz.map((z,i)=>`<g data-i="${i}" transform="translate(${z.x} ${z.y})"><circle r="39" fill="transparent"/><circle r="30" fill="#071326" stroke="${i===sel?'white':color[z.owner]}" stroke-width="${i===sel?7:4}"/><text text-anchor="middle" y="9" font-size="${z.owner===1?26:Math.min(26,Math.floor(81/String(z.d).length))}" font-weight="bold" fill="${color[z.owner]}">${z.owner===1?'◆':z.d}</text></g>`).join('')}</svg></div><div class="row"><small>◆ Vos</small><small class="muted">○ Neutral</small><small class="red">○ IA</small></div>`}
 function fmt(n){return Math.floor(n).toLocaleString('es-AR')}
@@ -250,15 +458,28 @@ function openTab(i){
   tab=i
   draw()
 }
+function resultPanel(){
+  const won=held(s)===s.zones.length
+  const properties=s.zones.reduce((sum,z)=>sum+z.props.length,0)
+  const details=s.moves+(s.moves===1?' turno':' turnos')+' · '+properties+(properties===1?' propiedad':' propiedades')
+  return '<section class="result '+(won?'win':'loss')+'"><div class="row"><small>'+modes[s.mode]+' · '+difficulty(s)+'</small>'+
+    '<b>'+held(s)+'/15</b></div><h1>'+(won?'¡Victoria!':'Fin de la campaña')+'</h1>'+
+    '<p>'+(won?'Conquistaste los 15 sectores. El mundo está unificado.':'Perdiste tu último territorio.')+'</p>'+
+    '<div class="summary">'+details+' · '+soldiers(s.total)+'</div></section>'+
+    '<div class="finalMap">'+map()+'</div>'+
+    '<section class="box report"><small>Informe final</small>'+s.log.map(line=>'<article>'+line+'</article>').join('')+
+    '<button class="primary" onclick="home()">Volver a mis campañas</button></section>'
+}
 function draw(){
 let z=s.zones[sel],a=army(),old=$('.map')?.scrollLeft||0
-main.innerHTML=`<div class="stats">${[['Monedas',fmt(s.money)],['Por min','+'+fmt(rate())],['En armas',fmt(a)],['Dominio',count(1)+'/15']].map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('')}</div>${s.end?`<div class="box"><h2>${s.end}</h2><p>${s.log.join('<br>')}</p><button class="primary" onclick="home()">Volver al menú</button></div>`:`
+main.innerHTML=`<div class="stats">${[['Monedas',fmt(s.money)],['Por min','+'+fmt(rate())],['En armas',fmt(a)],['Dominio',count(1)+'/15']].map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('')}</div>${s.end?resultPanel():`
 ${tab===0?map():''}
 <nav>${['Mapa','Ejército','Propiedades'].map((n,i)=>`<button class="${tab===i?'on':''}" onclick="openTab(${i})">${n}</button>`).join('')}</nav>
 ${s.invasion?threat():''}
 <section class="box" id="panel">${tab===0?`<div class="row"><small>${['Independiente','Tu territorio','IA enemiga'][z.owner]}</small><select aria-label="Sector" onchange="sel=+this.value;draw()">${s.zones.map((q,i)=>`<option value="${i}" ${i===sel?'selected':''}>${q.name} · ${q.owner===1?'◆':q.d}</option>`).join('')}</select></div>
 ${z.owner===1?`<h2>${z.name}</h2><p>${z.props.length} de 3 terrenos ocupados</p><button class="primary" onclick="tab=2;draw()">Gestionar propiedades</button>`:`<h2>${fmt(a)} contra ${fmt(z.d)}</h2><p>${s.invasion?'Resolvé primero la defensa pendiente.':!near(z)?'Conquistá primero un sector conectado por una ruta.':forecast(a,z.d)}</p><button class="primary" ${!a||!near(z)||s.invasion?'disabled':''} onclick="attack()">${z.d?"Atacar":"Ocupar"} ${z.name}</button>`}
 <p>Últimos informes</p>${s.log.map(l=>'<article>'+l+'</article>').join('')}`:tab===1?`<small>Movilización</small><h2>${soldiers(s.total)}</h2><p>${fmt(a)} en armas · ${fmt(s.workers)} trabajando <br><b>+${fmt(workerIncome*s.workers)} monedas/min</b></p><div class="row"><button onclick="work(-10)">Retirar 10</button><button onclick="work(10)">Asignar 10</button></div><p class="row"><button onclick="work(-s.total)">Todos en armas</button><button onclick="work(s.total)">Todos a trabajar</button></p><article>${recruitment()}</article>`:estate()}</section>`}`
+if(s.end)radio.setGame?.(false)
 if($('#units'))updatePrice()
 if($('.map')){let m=$('.map');m.scrollLeft=old;let x=s.zones[sel].x*m.firstChild.getBoundingClientRect().width/1080;if(x<old+20||x>old+m.clientWidth-20)m.scrollLeft=x-m.clientWidth/2}
 }
@@ -293,7 +514,7 @@ function estate(){
 if(s.zones[sel].owner!==1)sel=s.zones.findIndex(z=>z.owner===1)
 let z=s.zones[sel]
 return `<div class="row"><small>Inmuebles</small><select aria-label="Colonia" onchange="sel=+this.value;draw()">${s.zones.map((q,i)=>q.owner===1?`<option value="${i}" ${sel===i?'selected':''}>${q.name}</option>`:'').join('')}</select></div><h2>${z.props.length} de 3 terrenos</h2><p>Alquilá para cobrar por minuto o vendé por el 80 % del precio de compra.</p>${z.props.map(propertyRow).join('')}${z.props.length<3?'<h3>Comprar</h3>'+props.map(([n,c,r],i)=>`<article class="row"><div>${n}<br><b>+${r}/min</b></div><button onclick="buy(${i})">Comprar<br><b>${fmt(c)} monedas</b></button></article>`).join(''):''}`}
-function sync(){save();draw()}
+function sync(){save();draw();if(s.end)window.scrollTo(0,0)}
 function spend(n){
  settle()
  const missing=n-Math.floor(s.money)
@@ -608,7 +829,11 @@ setInterval(()=>{
  settle()
  $('.stats b').textContent=fmt(s.money)
 },500)
-document.addEventListener('visibilitychange',()=>{if(s){settle();save()}})
+function checkpoint(){
+  if(playing&&s&&!s.end){settle();save()}
+}
+document.addEventListener('visibilitychange',checkpoint)
+window.addEventListener('pagehide',checkpoint)
 let promptInstall
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstall=e;$('#install').hidden=false})
 $('#install').onclick=()=>{promptInstall.prompt();$('#install').hidden=true}
@@ -621,13 +846,13 @@ function update(){
  const active=document.querySelector('dialog[open]')
  if(active){active.addEventListener('close',update,{once:true});return}
  modal('<h2>Actualización disponible</h2><button onclick="activateUpdate()">Actualizar ahora</button> <button onclick="dialog.close()">Más tarde</button>')}
-window.activateUpdate=()=>reg.waiting?.postMessage('activar')
+window.activateUpdate=()=>{checkpoint();reg.waiting?.postMessage('activar')}
 function watchInstall(){
  const worker=reg.installing
  if(worker)worker.onstatechange=()=>{if(worker.state==='installed')update()}
 }
 update();watchInstall();reg.onupdatefound=watchInstall
-navigator.serviceWorker.ready.then(()=>$('#status').textContent='Disponible sin conexión')
-}).catch(()=>$('#status').textContent='Solo en línea')}
+navigator.serviceWorker.ready.then(()=>{if(!storageWarning)$('#status').textContent='Disponible sin conexión'})
+}).catch(()=>{if(!storageWarning)$('#status').textContent='Solo en línea'})}
 home()
 </script></html>

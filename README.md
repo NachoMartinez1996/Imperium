@@ -2,7 +2,15 @@
 
 Juego futurista individual contra la computadora. Abrí index.html o serví esta carpeta en HTTPS para instalar la PWA. En GitHub Pages usá main y la raíz del repositorio. En Android abrí la URL publicada en Chrome y elegí Instalar aplicación. Para desarrollo local ejecutá `python -m http.server` y abrí http://localhost:8000.
 
-Cada campaña tiene 15 sectores. Elegí la Tierra, Nerea o una distribución aleatoria de fronteras. Las rutas indican los ataques disponibles. La IA responde tras cada ofensiva y no ataca en ausencia del jugador. La producción y los alquileres se calculan por tiempo transcurrido con el reloj local. Una sola partida por navegador y origen, sin cuenta ni sincronización. Borrar los datos del sitio elimina la partida.
+## Campañas y guardado
+
+Cada mundo guarda una campaña independiente. Tierra usa regiones reales, Países ficticios tiene las fronteras fijas de Nerea y Mundo aleatorio genera un mapa al comenzar una partida nueva. Al continuar una partida aleatoria, volvés al mismo mapa.
+
+Tocá "Menú" para cambiar de mundo. Elegí una campaña y tocá "Continuar". Para reiniciarla, elegí "Nueva campaña" en ese mundo y confirmá con "Reemplazar y jugar". Los otros dos guardados se conservan. Las partidas en curso siguen acumulando producción y alquileres según el reloj local, incluso mientras jugás en otro mundo. La IA solo avanza cuando jugás en su campaña.
+
+Las rutas indican los ataques disponibles. Ganás al conquistar los 15 sectores y perdés si te quedás sin territorios. El resultado queda guardado. Con "Ver resultado" podés volver al mapa y consultar el informe final hasta que decidas empezar de nuevo en ese mundo.
+
+Desde la versión 1.3.0, Imperium importa en el mundo correspondiente la última campaña que conserve el navegador, incluso si terminó. Las partidas reemplazadas antes de actualizar no se pueden recuperar. Los guardados son locales, sin cuenta ni sincronización entre dispositivos. Borrar los datos del sitio elimina las tres campañas.
 
 ## Dificultad y refuerzos
 
@@ -25,7 +33,9 @@ Al elegir "Atacar", se abre un diálogo con los defensores. Podés cancelar sin 
 
 Si aceptan, obtenés el sector y todos los defensores se suman a tus tropas disponibles. Podés asignarlos al trabajo o mantenerlos en armas. Si rechazan la propuesta, el combate empieza en el acto y se resuelve por diferencia. Con 200 en armas contra 50, una victoria militar te deja con 150. Si los defensores se rinden sin combatir, pasan a tus filas y quedan 250. Los trabajadores se mantienen aparte. El informe muestra las bajas y la respuesta rival por separado. Repetir el diálogo no altera el resultado.
 
-## Voces y efectos
+## Música, voces y efectos
+
+La pista original "Pulso orbital" (160 BPM, 96 segundos) se reproduce en bucle mientras jugás. Se pausa cuando volvés al menú o dejás la aplicación en segundo plano. La PWA guarda la pista para usarla sin conexión. En "Audio" podés probarla desde el menú, ajustar su volumen o silenciarla. Las voces y los efectos empiezan desactivados y se pueden activar por separado.
 
 En "Audio" podés elegir y probar una voz para tu mando y otra para los defensores. La opción automática prioriza el español de Argentina y, si hay otra voz en español, la usa para los defensores. Las voces disponibles dependen del dispositivo y del navegador. Para jugar sin conexión, elegí voces locales. Si la voz elegida no está disponible, el juego intenta usar una alternativa sin borrar tu preferencia.
 

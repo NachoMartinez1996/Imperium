@@ -1,12 +1,14 @@
-// Efectos locales y lectura de mensajes para Imperium.
+// Música de fondo, efectos locales y lectura de mensajes para Imperium.
 window.imperiumRadio = (() => {
   const prefsKey = 'imperium.audio.v1'
   const panel = document.getElementById('audioPanel')
   const status = document.getElementById('voiceStatus')
-  const prefs = {voice:true, effects:true, reports:true, command:'', defense:'', volume:80}
+  const prefs = {music:true, musicLevel:65, voice:false, effects:false, reports:true, command:'', defense:'', volume:80}
   try {
     const saved = JSON.parse(localStorage.getItem(prefsKey))
     for (const key of Object.keys(prefs)) {
+      // Al pasar a la banda sonora se conservan las voces elegidas y el volumen.
+      if (saved?.music===undefined && (key==='voice'||key==='effects')) continue
       if (typeof saved?.[key] === typeof prefs[key]) prefs[key] = saved[key]
     }
   } catch {}
@@ -18,6 +20,126 @@ window.imperiumRadio = (() => {
   try { if (window.SpeechSynthesisUtterance) synth = window.speechSynthesis } catch {}
   const AudioEngine = window.AudioContext || window.webkitAudioContext
   let audio, output
+  // Un solo reproductor para todo el juego. El búfer se decodifica una vez y
+  // permite repetir el tema sin depender de solicitudes HTTP por fragmentos.
+  const musicSwitch=panel.querySelector('#music')
+  const musicLevel=panel.querySelector('#musicLevel')
+  const previewButton=panel.querySelector('#previewMusic')
+  const musicStatus=panel.querySelector('#musicStatus')
+  let campaign=false, preview=false, track, trackLoad, player, position=0, started=0
+  let fallback, failure='', ducked=false
+  function context(){
+    if (!audio || audio.state==='closed') {
+      audio=new AudioEngine()
+      output=audio.createGain()
+      output.connect(audio.destination)
+    }
+    if (audio.state!=='running') audio.resume().catch(()=>{})
+    return audio
+  }
+  const musicWanted=()=> prefs.music && prefs.musicLevel>0 && prefs.volume>0 &&
+                            (campaign||preview) && !document.hidden
+  const musicGain=()=>prefs.musicLevel/100*prefs.volume/100*(ducked ? .34 : 1)
+  function musicControls(){
+    musicSwitch.checked=prefs.music
+    musicLevel.value=prefs.musicLevel
+    musicLevel.disabled=!prefs.music
+    panel.querySelector('#musicPercent').textContent=prefs.musicLevel+' %'
+    previewButton.hidden=campaign&&!failure
+    previewButton.disabled=!prefs.music||!prefs.musicLevel||!prefs.volume
+    previewButton.textContent=failure?'Reintentar':preview?'Detener':'Probar'
+    musicStatus.textContent=failure||(trackLoad&&musicWanted()?'Cargando música…':'')
+  }
+  function duckMusic(value){
+    ducked=value
+    if(player)player.gain.gain.setTargetAtTime(musicGain(),audio.currentTime,.04)
+    if(fallback)fallback.volume=musicGain()
+  }
+  function pauseMusic(){
+    if(player){
+      const t=audio.currentTime
+      position=(t-started+position)%track.duration
+      player.gain.gain.setTargetAtTime(0,t,.012)
+      player.source.stop(t+.06)
+      player=null
+    }
+    fallback?.pause()
+  }
+  function mediaFallback(){
+    if(!musicWanted())return
+    if(!fallback){
+      fallback=new Audio('./pulso.mp3')
+      fallback.loop=true
+    }
+    fallback.volume=musicGain()
+    fallback.play().catch(()=>{
+      if(!musicWanted())return
+      preview=false
+      failure='No se pudo iniciar la música. Probá de nuevo con conexión.'
+      musicControls()
+    })
+  }
+  function startTrack(){
+    if(!musicWanted()||player||!track)return
+    const source=audio.createBufferSource(),gain=audio.createGain()
+    source.buffer=track
+    source.loop=true
+    source.connect(gain)
+    gain.connect(audio.destination)
+    source.onended=()=>{source.disconnect();gain.disconnect()}
+    started=audio.currentTime
+    gain.gain.setValueAtTime(0,started)
+    gain.gain.linearRampToValueAtTime(musicGain(),started+.08)
+    source.start(started,position)
+    player={source,gain}
+  }
+  function syncMusic(){
+    failure=''
+    if(!musicWanted()){
+      pauseMusic()
+    }else if(!AudioEngine||fallback||location.protocol==='file:'){
+      mediaFallback()
+    }else{
+      try{
+        context()
+        if(player)duckMusic(ducked)
+        else if(track)startTrack()
+        else if(!trackLoad){
+          trackLoad=fetch('./pulso.mp3')
+            .then(r=>{if(!r.ok)throw new Error('audio');return r.arrayBuffer()})
+            .then(data=>audio.decodeAudioData(data))
+            .then(buffer=>{track=buffer;startTrack()})
+            .catch(mediaFallback)
+            .finally(()=>{trackLoad=null;musicControls()})
+        }
+      }catch{mediaFallback()}
+    }
+    musicControls()
+  }
+  function setGame(value){
+    campaign=value
+    preview=false
+    syncMusic()
+  }
+  musicSwitch.onchange=()=>{
+    prefs.music=musicSwitch.checked
+    if(!prefs.music)preview=false
+    remember()
+    syncMusic()
+  }
+  musicLevel.oninput=()=>{
+    prefs.musicLevel=Number(musicLevel.value)
+    remember()
+    syncMusic()
+  }
+  previewButton.onclick=()=>{
+    preview=!campaign&&(!preview||!!failure)
+    syncMusic()
+  }
+  document.addEventListener('visibilitychange',syncMusic)
+  window.addEventListener('pagehide',pauseMusic)
+  window.addEventListener('pageshow',syncMusic)
+  musicControls()
   const notes = {
     call: [523,784], join: [392,494,587,784], battle: [196,147,98],
     buy: [330,494,659], rent: [784,1047,1319], release: [659,523],
@@ -27,12 +149,7 @@ window.imperiumRadio = (() => {
   function effect(name) {
     if (!AudioEngine || !prefs.effects || !prefs.volume || !notes[name]) return
     try {
-      if (!audio || audio.state === 'closed') {
-        audio = new AudioEngine()
-        output = audio.createGain()
-        output.connect(audio.destination)
-      }
-      if (audio.state !== 'running') audio.resume().catch(()=>{})
+      context()
       output.gain.value = prefs.volume / 100
       const start = audio.currentTime
       notes[name].forEach((frequency, i) => {
@@ -83,6 +200,7 @@ window.imperiumRadio = (() => {
       try { synth?.cancel() } catch {}
     }
     pending.clear()
+    duckMusic(false)
   }
   function warning(message) {
     if (panel.open) status.textContent = message
@@ -105,9 +223,14 @@ window.imperiumRadio = (() => {
         line.lang = selected?.lang || 'es-AR'
         line.volume = prefs.volume/100
         line.rate = 1
-        line.onend = () => pending.delete(line)
+        line.onstart=()=>{if(generation===serial)duckMusic(true)}
+        line.onend=()=>{
+          pending.delete(line)
+          if(!pending.size)duckMusic(false)
+        }
         line.onerror = event => {
           pending.delete(line)
+          if(!pending.size)duckMusic(false)
           if (generation===serial && !['canceled','interrupted'].includes(event.error))
             warning(all.length ? 'No se pudo leer el mensaje. Probá otra voz en Audio.' : 'No hay una voz disponible. Revisá la síntesis de voz del dispositivo.')
         }
@@ -125,6 +248,7 @@ window.imperiumRadio = (() => {
     if (prefs.reports) speak([['command', text]])
   }
   function refresh() {
+    panel.querySelector('#voiceOptions').hidden=!prefs.voice&&!!synth
     const all = voices()
     for (const role of roles) {
       const el = panel.querySelector('#'+role)
@@ -185,6 +309,7 @@ window.imperiumRadio = (() => {
     stop()
     remember()
     showVolume()
+    syncMusic()
     refresh()
   }
   for (const role of roles) {
@@ -196,7 +321,10 @@ window.imperiumRadio = (() => {
     }
   }
   panel.querySelector('#testEffect').onclick = () => effect('rent')
-  panel.onclose = stop
+  panel.onclose = ()=>{
+    stop()
+    if(preview){preview=false;syncMusic()}
+  }
   const update = () => { if (panel.open) refresh() }
   if (synth) {
     if (synth.addEventListener) synth.addEventListener('voiceschanged',update)
@@ -210,9 +338,10 @@ window.imperiumRadio = (() => {
     stop()
     refresh()
     showVolume()
+    musicControls()
     panel.showModal()
     panel.scrollTop = 0
   }
-  return {speak, effect, action, stop, canSpeak:()=>!!(synth&&prefs.voice&&prefs.volume),
+  return {speak, effect, action, stop, setGame, canSpeak:()=>!!(synth&&prefs.voice&&prefs.volume),
     reports:()=>prefs.reports}
 })()
