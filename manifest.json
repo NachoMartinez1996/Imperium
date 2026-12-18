@@ -1,1 +1,29 @@
-{"name":"Imperium · Conquista orbital","short_name":"Imperium","lang":"es-AR","start_url":"./","scope":"./","display":"standalone","background_color":"#060d1c","theme_color":"#060d1c","icons":[{"src":"192.png","sizes":"192x192","type":"image/png"},{"src":"512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+  "name": "Imperium · Conquista orbital",
+  "short_name": "Imperium",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#060d1c",
+  "theme_color": "#060d1c",
+  "icons": [
+    {
+      "src": "192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "./",
+  "description": "Conquistá mundos, construí colonias y dirigí un imperio. Juego de estrategia individual que funciona sin conexión.",
+  "categories": [
+    "games",
+    "strategy"
+  ]
+}

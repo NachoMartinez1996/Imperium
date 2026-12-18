@@ -1,0 +1,172 @@
+// Copias locales. La importación no acepta HTML, preferencias externas ni campos ejecutables.
+(()=>{
+  const format='imperium-save',version=1,previousKey='imperium.restore.previous'
+  const valid=(ok)=>{if(!ok)throw new Error('Copia inválida')}
+  const number=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isFinite(n)&&n>=0&&n<=max
+  const int=(n,max)=>Number.isSafeInteger(n)&&number(n,max)
+  const plain=(str,size)=>typeof str==='string'&&str.length>0&&str.length<=size&&!/[<>&\u0000-\u001f]/.test(str)
+  function object(o,required,extra=[]){
+    valid(o&&typeof o==='object'&&!Array.isArray(o)&&required.every(k=>Object.hasOwn(o,k)))
+    valid(Object.keys(o).every(k=>required.includes(k)||extra.includes(k)))
+  }
+  function checkMap(world,g){
+    const zones=world.zones
+    valid(Array.isArray(zones)&&zones.length===15)
+    for(let i=0;i<zones.length;i++){
+      const z=zones[i]
+      object(z,['x','y','owner','d','name','links','props'])
+      valid(plain(z.name,48)&&int(z.x,1080)&&int(z.y,486)&&int(z.owner,2)&&int(z.d))
+      valid(Array.isArray(z.links)&&z.links.length>0&&z.links.length<=14&&new Set(z.links).size===z.links.length)
+      valid(z.links.every(j=>int(j,14)&&j!==i&&Array.isArray(zones[j]?.links)&&zones[j].links.includes(i)))
+      valid(Array.isArray(z.props)&&z.props.length<=(z.owner===1?3:0))
+      for(const p of z.props){
+        object(p,['kind','rent','level','invested'])
+        valid(int(p.kind,2)&&int(p.level,3)&&p.level>0&&typeof p.rent==='boolean')
+        const price=propertyCost(p.kind,levels[g.level]),improvements=(p.level>1?Math.round(price*.6):0)+(p.level>2?price:0)
+        valid(int(p.invested)&&[price,props[p.kind][1]].includes(p.invested-improvements))
+      }
+    }
+    const graph=new Set([0])
+    for(const i of graph)for(const j of zones[i].links)graph.add(j)
+    valid(graph.size===15&&new Set(zones.map(z=>z.x+','+z.y)).size===15)
+    const num=held(world)
+    if(world.outcome==='military')valid(num===15)
+    else if(world.outcome==='economic')valid(num>=8&&num<15)
+    else if(world.outcome==='defeat')valid(num===0)
+    else valid(!world.outcome&&num>0&&num<15)
+  }
+  function checkGame(g,index){
+    if(g===null)return
+    object(g,['mode','level','moves','total','workers','money','peak','last','log','zones','past','worldMoves','stats'],
+      ['focus','legacy','reserve','end','outcome','invasion'])
+    valid(g.mode===index&&int(g.level,3)&&int(g.moves)&&int(g.worldMoves)&&int(g.total)&&int(g.workers,g.total))
+    valid(number(g.money)&&int(g.last,8640000000000000)&&int(g.peak)&&g.peak>=g.total)
+    if('focus'in g)valid(int(g.focus,14))
+    if('legacy'in g)valid(g.legacy===true)
+    if('reserve'in g)valid(int(g.reserve))
+    valid(Array.isArray(g.log)&&g.log.length<=5&&g.log.every(line=>plain(line,700)))
+    const counters=Object.keys(emptyStats())
+    object(g.stats,counters)
+    for(const k of counters)valid(['rents','produced'].includes(k)?number(g.stats[k]):int(g.stats[k]))
+    valid(g.stats.won<=g.stats.attacks&&g.stats.repelled<=g.stats.defenses)
+    valid(Array.isArray(g.past)&&g.past.length<limit(g))
+    let moves=g.worldMoves
+    for(const w of g.past){
+      object(w,['zones','outcome','moves'])
+      valid(['economic','military'].includes(w.outcome)&&int(w.moves))
+      checkMap(w,g)
+      moves+=w.moves
+    }
+    valid(moves===g.moves)
+    if('end'in g||'outcome'in g)valid(plain(g.end,120)&&['economic','military','defeat'].includes(g.outcome))
+    checkMap(g,g)
+    if('invasion'in g){
+      const v=g.invasion
+      object(v,['from','to','force'])
+      valid(!g.end&&int(v.from,14)&&int(v.to,14)&&int(v.force)&&v.force>0&&g.zones[v.from].owner===2&&g.zones[v.to].owner===1&&g.zones[v.from].links.includes(v.to))
+    }
+  }
+  function parse(text){
+    valid(typeof text==='string'&&text.length<1500000)
+    const file=JSON.parse(text)
+    object(file,['format','version','created','campaigns','achievements'])
+    valid(file.format===format&&file.version===version&&int(file.created,8640000000000000))
+    valid(Array.isArray(file.campaigns)&&file.campaigns.length===modes.length)
+    file.campaigns.forEach(checkGame)
+    object(file.achievements,[],marks.map(([id])=>id))
+    for(const v of Object.values(file.achievements))valid(int(v,8640000000000000)&&v>0)
+    return file
+  }
+  function snapshot(){
+    checkpoint()
+    modes.forEach((_,i)=>refreshSlot(i))
+    readAwards()
+    return JSON.stringify({format,version,created:Date.now(),campaigns:slots,achievements:awards})
+  }
+  const status=$('#backupStatus'),info=$('#importStatus'),preview=$('#importDialog'),previous=$('#previous')
+  function download(output){
+    try{
+      const data=snapshot()
+      parse(data)
+      const a=document.createElement('a')
+      a.download='Imperium-'+new Date().toISOString().slice(0,10)+'.json'
+      a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
+      document.body.append(a);a.click();a.remove()
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+      output.textContent='Descarga solicitada. Comprobá que el archivo esté en Descargas.'
+    }catch{output.textContent='No se pudo generar la copia. Tus partidas no cambiaron.'}
+  }
+  function present(text){
+    const data=parse(text)
+    checkpoint()
+    modes.forEach((_,i)=>refreshSlot(i))
+    const offered=versions.slice()
+    const list=$('#importList')
+    list.replaceChildren()
+    info.textContent='Copia del '+new Date(data.created).toLocaleDateString('es-AR')+' · '+Object.keys(data.achievements).length+' logros.'
+    data.campaigns.forEach((g,i)=>{
+      if(!g)return
+      const label=document.createElement('label'),input=document.createElement('input'),description=document.createElement('div')
+      input.type='checkbox';input.value=i;input.checked=!slots[i]
+      description.textContent=modes[i]+' · '+difficulty(g)+' · '+slotStatus(g)
+      const detail=document.createElement('span')
+      detail.textContent=(i===3?stageText(g)+' · ':'')+held(g)+'/15 sectores · '+(slots[i]?'Reemplaza tu campaña actual':'Espacio libre')
+      description.append(detail);label.append(input,description);list.append(label)
+    })
+    if(!list.childElementCount)list.textContent='Esta copia solo contiene el registro de logros.'
+    const confirm=$('#confirmImport')
+    const selection=()=>Array.from(list.querySelectorAll('input:checked'),el=>Number(el.value))
+    const changed=()=>{
+      const picked=selection()
+      confirm.disabled=!picked.length&&!Object.keys(data.achievements).length
+      confirm.textContent=picked.some(i=>slots[i])?'Reemplazar selección':picked.length?'Restaurar selección':'Combinar logros'
+    }
+    list.onchange=changed;changed()
+    confirm.onclick=()=>{
+      const picked=selection()
+      try{
+        if(pendingWrites.size||modes.some((_,i)=>localStorage.getItem(slotKey(i))!==offered[i]))throw Error('conflict')
+        // Crear el respaldo antes de tocar las campañas, incluso al volver a un estado anterior.
+        const before=snapshot()
+        parse(before)
+        const merged={...awards}
+        for(const [key,v] of Object.entries(data.achievements))merged[key]=Math.min(merged[key]||v,v)
+        const changes=picked.map(i=>[slotKey(i),JSON.stringify(data.campaigns[i])])
+        changes.push([awardsKey,JSON.stringify(merged)])
+        const restore=changes.map(([key])=>[key,localStorage.getItem(key)])
+        localStorage.setItem(previousKey,before)
+        try{for(const [key,val] of changes)localStorage.setItem(key,val)}
+        catch(e){
+          for(const [key,old] of restore)if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old)
+          throw e
+        }
+        playing=false;s=null
+        awards=merged
+        modes.forEach((_,i)=>refreshSlot(i))
+        if(picked.length){mode=picked[0];rememberWorld()}
+        for(const g of slots.filter(Boolean))unlock(g,false)
+        preview.close();$('#prefs').close()
+        home();toast('Restauración completada · '+picked.length+' campañas. Logros combinados.')
+      }catch(e){
+        info.textContent=e.message==='conflict'?'Las partidas cambiaron. Volvé a abrir la copia para revisar los cambios.':'No se pudo restaurar. Revisá el espacio de almacenamiento.'
+      }
+    }
+    preview.showModal()
+  }
+  $('#settings').onclick=()=>{
+    status.textContent=''
+    try{previous.hidden=!localStorage.getItem(previousKey)}catch{previous.hidden=true}
+    $('#prefs').showModal()
+  }
+  $('#download').onclick=()=>download(status)
+  $('#downloadFirst').onclick=()=>download(info)
+  $('#upload').onclick=()=>$('#file').click()
+  $('#file').onchange=async e=>{
+    const file=e.target.files[0]
+    e.target.value=''
+    if(!file)return
+    try{valid(file.size<1500000);const raw=await file.text();if($('#prefs').open)present(raw)}
+    catch{status.textContent='El archivo está incompleto o es incompatible. Tus partidas no cambiaron.'}
+  }
+  previous.onclick=()=>{try{present(localStorage.getItem(previousKey))}catch{status.textContent='No se pudo leer el respaldo anterior.'}}
+})()

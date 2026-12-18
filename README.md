@@ -1,56 +1,75 @@
-# Imperium
+# Imperium · Conquista orbital
 
-Juego futurista individual contra la computadora. Abrí index.html o serví esta carpeta en HTTPS para instalar la PWA. En GitHub Pages usá main y la raíz del repositorio. En Android abrí la URL publicada en Chrome y elegí Instalar aplicación. Para desarrollo local ejecutá `python -m http.server` y abrí http://localhost:8000.
+[Jugar a Imperium](https://nachomartinez1996.github.io/Imperium/)
 
-## Campañas y guardado
+Juego futurista individual contra la computadora. Para instalarlo en Android, abrí el enlace en Chrome y tocá "Instalar Imperium". En iPhone o iPad, abrilo en Safari y elegí Compartir y "Agregar a inicio". El pie de página informa si están disponibles los archivos necesarios para jugar sin conexión.
 
-Cada mundo guarda una campaña independiente. Tierra usa regiones reales, Países ficticios tiene las fronteras fijas de Nerea y Mundo aleatorio genera un mapa al comenzar una partida nueva. Al continuar una partida aleatoria, volvés al mismo mapa.
+## Cuatro campañas independientes
 
-Tocá "Menú" para cambiar de mundo. Elegí una campaña y tocá "Continuar". Para reiniciarla, elegí "Nueva campaña" en ese mundo y confirmá con "Reemplazar y jugar". Los otros dos guardados se conservan. Las partidas en curso siguen acumulando producción y alquileres según el reloj local, incluso mientras jugás en otro mundo. La IA solo avanza cuando jugás en su campaña.
+- **Tierra** usa costas reales y divisiones militares ficticias.
+- **Países ficticios** tiene las fronteras fijas de Nerea.
+- **Mundo aleatorio** genera un mapa nuevo al reiniciar la campaña y conserva ese mismo mapa al continuar.
+- **Odisea** empieza en la Tierra, sigue por Nerea y Asteria y continúa con mundos generados al azar. La dificultad determina la duración del recorrido.
 
-Las rutas indican los ataques disponibles. Ganás al conquistar los 15 sectores y perdés si te quedás sin territorios. El resultado queda guardado. Con "Ver resultado" podés volver al mapa y consultar el informe final hasta que decidas empezar de nuevo en ese mundo.
+Cada campaña tiene su propio guardado. Tocá "Menú" para cambiar de campaña y "Continuar" para retomar una. Para reiniciar una partida, elegí "Nueva campaña" y confirmá "Reemplazar y jugar". Solo se reemplaza la seleccionada. Las anteriores a 1.4.0 conservan su progreso y quedan en su última dificultad.
 
-Desde la versión 1.3.0, Imperium importa en el mundo correspondiente la última campaña que conserve el navegador, incluso si terminó. Las partidas reemplazadas antes de actualizar no se pueden recuperar. Los guardados son locales, sin cuenta ni sincronización entre dispositivos. Borrar los datos del sitio elimina las tres campañas.
+En Odisea, al completar una etapa podés revisar el resultado antes de avanzar. El siguiente mapa empieza con una base. Conservás las monedas, el ejército, los trabajadores, las colonias, los inmuebles, las mejoras, los alquileres y las estadísticas. Los territorios anteriores siguen produciendo. Administralos desde el selector de mundo en Propiedades o revisá sus mapas finales en Estadísticas. Los rivales aumentan sus guarniciones y refuerzos en cada etapa. Si perdés el último sector del mundo actual, termina la campaña.
 
-## Dificultad y refuerzos
+## Dificultad
 
-Elegí la dificultad al iniciar la campaña o cambiala desde el selector del mapa. Los cambios durante la partida influyen en los turnos siguientes. Las partidas anteriores a la versión 1.2.0 continúan en Normal.
+Se elige al iniciar la campaña y queda fija. La tabla muestra los precios en monedas y el refuerzo base por turno en el primer mundo.
 
-| Dificultad | Primera guarnición vecina | Refuerzos de la IA por turno | Por sector adicional de la IA | Por sector independiente |
-| --- | ---: | ---: | ---: | ---: |
-| Fácil | 50 | 60 | 8 | 5 |
-| Normal | 70 | 120 | 15 | 10 |
-| Difícil | 90 | 220 | 25 | 18 |
-| Extremo | 120 | 350 | 40 | 30 |
+| Nivel | Mundos de Odisea | Soldado | Hábitat | Mercado orbital | Torre solar | Refuerzos de la IA |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fácil | 10 | 7 | 240 | 600 | 1.200 | 60 |
+| Normal | 20 | 10 | 300 | 750 | 1.500 | 120 |
+| Difícil | 30 | 14 | 390 | 975 | 1.950 | 220 |
+| Extremo | 40 | 20 | 510 | 1.275 | 2.550 | 350 |
 
-La IA distribuye los refuerzos entre sus territorios y prioriza las fronteras. Las guarniciones que acaban de perder soldados en una batalla conservan el remanente de ese combate. Si la IA anuncia una ofensiva, podés reclutar o retirar trabajadores antes de elegir "Resolver defensa". El ataque queda pendiente aunque cierres el juego. La defensa se resuelve por diferencia sin generar otro turno.
+La IA concentra sus refuerzos cerca de las fronteras. También se refuerzan los independientes. Cuando superás tu máximo de soldados por encima de 200, los rivales movilizan defensores adicionales. Antes de reclutar, podés ver cuánto aumentaría cada guarnición. Reponer bajas y reasignar trabajadores no disparan esa respuesta.
 
-Al superar tu máximo histórico de soldados por encima de 200, cada territorio rival recibe refuerzos adicionales. Los porcentajes de ese incremento son del 25, 45, 60 y 75 % para la IA y del 15, 30, 42 y 55 % para las zonas independientes, en orden creciente de dificultad. La pantalla de reclutamiento anticipa esas cantidades. Reponer bajas o reasignar trabajadores no vuelve a generar refuerzos. También se aplica a tropas incorporadas por rendición y al abrir por primera vez una partida de una versión previa.
+## Dos caminos a la victoria
 
-## Rendición y combate
+**Militar.** Al dominar los 15 sectores ganás automáticamente. Atacá un sector conectado por una ruta. Si acepta la rendición, los defensores se suman a tus filas. Si la rechaza, los ejércitos combaten por diferencia. Con 200 en armas contra 50 quedan 150. Los trabajadores se mantienen al margen. Podés reclutar o retirar trabajadores antes de resolver un ataque de la IA.
 
-Al elegir "Atacar", se abre un diálogo con los defensores. Podés cancelar sin perder el turno. Si enviás la propuesta, la guarnición decide si se rinde. La probabilidad figura en pantalla y aumenta con la ventaja de tus tropas en armas. Las guarniciones de la IA suelen ofrecer más resistencia que las independientes.
+**Económica.** Desde "Objetivos" podés declarar la victoria al controlar al menos 8 sectores y tener 6 propiedades alquiladas de nivel 2 o 3 en el mundo actual, además de cumplir estas metas simultáneas. Primero resolvé cualquier defensa pendiente.
 
-Si aceptan, obtenés el sector y todos los defensores se suman a tus tropas disponibles. Podés asignarlos al trabajo o mantenerlos en armas. Si rechazan la propuesta, el combate empieza en el acto y se resuelve por diferencia. Con 200 en armas contra 50, una victoria militar te deja con 150. Si los defensores se rinden sin combatir, pasan a tus filas y quedan 250. Los trabajadores se mantienen aparte. El informe muestra las bajas y la respuesta rival por separado. Repetir el diálogo no altera el resultado.
+| Dificultad | Renta local por minuto | Reserva de monedas |
+| --- | ---: | ---: |
+| Fácil | 800 | 5.000 |
+| Normal | 1.500 | 10.000 |
+| Difícil | 2.400 | 18.000 |
+| Extremo | 3.600 | 30.000 |
 
-## Música, voces y efectos
+Cada mundo posterior de Odisea aumenta la renta requerida en 100 por minuto y la reserva en el 50 % de la meta inicial. Podés combinar vías de victoria durante el viaje. El informe de cada etapa y el resultado final quedan accesibles en el juego.
 
-La pista original "Pulso orbital" (160 BPM, 96 segundos) se reproduce en bucle mientras jugás. Se pausa cuando volvés al menú o dejás la aplicación en segundo plano. La PWA guarda la pista para usarla sin conexión. En "Audio" podés probarla desde el menú, ajustar su volumen o silenciarla. Las voces y los efectos empiezan desactivados y se pueden activar por separado.
+## Ejército, producción y construcción
 
-En "Audio" podés elegir y probar una voz para tu mando y otra para los defensores. La opción automática prioriza el español de Argentina y, si hay otra voz en español, la usa para los defensores. Las voces disponibles dependen del dispositivo y del navegador. Para jugar sin conexión, elegí voces locales. Si la voz elegida no está disponible, el juego intenta usar una alternativa sin borrar tu preferencia.
+En "Ejército" escribí una cantidad entera positiva y tocá "Asignar" para pasar soldados al trabajo o "Retirar" para que vuelvan a combatir. También podés movilizarlos a todos. El reclutamiento tiene un campo independiente, con precio total y botón "Máx.".
 
-La narración de acciones incluye compras, alquileres, reclutamiento, cambios de tareas e informes. Podés desactivarla y mantener los diálogos. Los efectos de sonido se generan en el dispositivo y tienen su propio interruptor. Las preferencias se guardan por navegador, aparte de la partida. Si la lectura falla, el juego sigue en modo texto.
+Empezás con 800 monedas y 100 soldados. Ganás 120 monedas por minuto más 20 por sector y 4 por trabajador. Cada sector admite tres propiedades. Los alquileres de nivel 1 producen 60, 180 o 420 monedas por minuto según el inmueble. La mejora al nivel 2 cuesta el 60 % del precio base y duplica la renta inicial. La mejora al nivel 3 cuesta el precio base y triplica la renta inicial. Al vender, recuperás el 80 % de lo invertido, con las mejoras incluidas. Se conserva el precio histórico de los edificios anteriores a esta actualización.
 
-## Economía
+La producción se calcula con el reloj del dispositivo y sigue mientras la campaña está en curso, incluso al cerrar el juego o cambiar de campaña. La IA solo actúa durante tus turnos. Los resultados definitivos quedan congelados.
 
-Empezás con 800 monedas y ganás 140 por minuto (120 de base y 20 por el primer sector). Cada nuevo sector suma 20 por minuto y cada soldado que trabaja aporta 4. Los alquileres del hábitat, el mercado orbital y la torre solar generan 60, 180 y 420 monedas por minuto, respectivamente. El saldo se muestra cada medio segundo y también se acumula con el juego cerrado.
+## Logros, estadísticas y copias
 
-Podés reclutar por cantidad o tocar "Máx." para ver cuántos soldados podés comprar a 10 monedas por soldado. Con 20.000 monedas podés reclutar 2.000.
+Los 13 logros se conservan en el dispositivo aunque reinicies una campaña. Las estadísticas muestran combates, bajas, rendiciones, defensas, producción, gastos, alquileres y ventas. Las partidas migradas conservan sus turnos. Los contadores nuevos registran las acciones a partir de la actualización.
 
-Podés vender un inmueble libre o alquilado por el 80 % del precio de compra. Al confirmar, cobrás la renta generada hasta ese instante y el valor de venta. El contrato termina y el terreno queda libre.
+En "Ajustes" podés descargar las partidas y los logros en un archivo JSON. Para restaurar, importá la copia y elegí las campañas. Se valida el archivo completo, se combinan los logros y se guarda una copia previa local. Las campañas no seleccionadas quedan intactas. Sin cuentas ni sincronización remota. Borrar los datos del sitio elimina las partidas y copias locales. Guardá el archivo descargado en otro lugar.
 
-## Cartografía
+## Aplicación y audio
 
-La Tierra usa costas simplificadas de Natural Earth (dominio público) vía https://github.com/topojson/world-atlas (countries-110m). Las divisiones militares son ficticias.
+"Compartir" incluye QR local, enlace, mensaje con enlace y el menú para compartir del dispositivo cuando está disponible. Los enlaces apuntan al juego público. "Contacto y sugerencias" permite preparar y copiar un mensaje o abrir el correo. El envío queda a cargo del usuario.
 
-Para actualizar la caché, incrementá la versión en sw.js y en el pie de index.html.
+"Ajustes" ofrece tema claro, oscuro o del sistema. La música original "Pulso orbital" (160 BPM, 96 segundos) se reproduce en bucle y se pausa en segundo plano. Podés regularla desde "Audio" y activar efectos, voces y narración de acciones por separado. Para escuchar diálogos sin conexión, elegí voces locales.
+
+## Desarrollo y publicación
+
+Serví la raíz con `python -m http.server 8000` y abrí [localhost](http://localhost:8000/). En GitHub Pages se publica la raíz de main.
+
+1. Actualizá la versión y el resumen en `pwa-release.json`. Si agregaste o quitaste archivos de la aplicación, ajustá `ASSETS` en `sw.js`.
+2. Ejecutá `python tools/release.py` para sincronizar la versión visible, metadatos, historial y huellas SHA-256. Repetilo tras cualquier cambio de los recursos. La instalación rechaza archivos de otra versión.
+3. Ejecutá los controles PWA y `node tests/imperium.cjs` con Playwright y Chromium instalados. Podés indicar una ruta de Chromium en la variable `IMPERIUM_CHROME`. El ensayo usa datos locales descartables y un reloj simulado.
+4. Publicá todos los archivos juntos. Verificá la actualización, las copias y la reapertura sin conexión. Consultá [PLAN-CIERRE.md](PLAN-CIERRE.md) para los alcances de las pruebas.
+
+Costas de Natural Earth (dominio público), simplificadas a partir de [world-atlas](https://github.com/topojson/world-atlas).
