@@ -6,7 +6,6 @@ const http = require('node:http'),
   assert = require('node:assert/strict')
 const { initializeApp } = require('firebase-admin/app')
 const { getFirestore } = require('firebase-admin/firestore')
-const { service } = require('./worker.cjs')
 assert.match(process.env.FIRESTORE_EMULATOR_HOST || '', /^127\.0\.0\.1:8080$/)
 const sdk = buildSync({
   stdin: {
@@ -50,7 +49,6 @@ async function run() {
     ? ['privateMobileA', 'privateMobileB']
     : ['mobileA', 'mobileB']
 
-  const stop = process.env.IMPERIUM_PRIVATE_TEST ? () => {} : service(db).start()
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const url = 'http://127.0.0.1:' + server.address().port + '/'
   const b = await chromium.launch({ executablePath: process.env.IMPERIUM_CHROME })
@@ -82,14 +80,24 @@ async function run() {
     await a.click('[data-act="new"]')
     assert.equal(await a.inputValue('#duel [name=clock]'), 'turn')
     await a.fill('#duel [name=name]', 'Norte')
-    if (!process.env.IMPERIUM_PRIVATE_TEST) await a.check('#duel [name=arbiter]')
+    assert.equal(await a.locator('#duel [name=arbiter]').count(), 0)
     await a.click('#duel form button')
     const link = await a.inputValue('#duel [readonly]')
     assert.match(link, /#duelo=[a-f0-9]{24}$/)
     assert.equal(await a.locator('.mpQR svg').count(), 1)
     await c.goto(link)
+    assert.equal(await c.inputValue('#duel [name=code]'), link.split('#duelo=')[1])
+    assert.equal(await c.locator('#duel [name=name]').count(), 1)
+    assert.equal(await c.locator('#duel [name=sigil] option').count(), 8)
+    assert.equal(await c.locator('#duel [name=color]').count(), 1)
     await c.fill('#duel [name=name]', 'Sur')
+    await c.selectOption('#duel [name=sigil]', '◆')
+    await c.locator('#duel [name=color]').evaluate(el => { el.value = '#b874ec'; el.dispatchEvent(new Event('input',{bubbles:true})) })
     await c.click('#duel form button')
+    const stored = JSON.parse((await db.doc('privateGames/' + link.split('#duelo=')[1]).get()).data().state)
+    assert.equal(stored.players[1].name, 'Sur')
+    assert.equal(stored.players[1].sigil, '◆')
+    assert.equal(stored.players[1].color, '#b874ec')
     for (const p of pages) {
       await p.waitForSelector('.mpMap')
       if (process.env.MP_SCREEN)
@@ -127,7 +135,7 @@ async function run() {
         accountHonors &&
         JSON.parse(
           vault.getItem(
-            window.person.startsWith('private') ? 'imperium.privateHonors' : 'imperium.verifiedCache',
+            'imperium.privateHonors',
           ),
         )?.pledge?.at,
     )
@@ -137,7 +145,7 @@ async function run() {
     await c.selectOption('#honorCategory', 'Diplomacia')
     assert.match(
       await c.locator('#honorList').innerText(),
-      process.env.IMPERIUM_PRIVATE_TEST ? /En línea · Privado/i : /En línea · Validado/i,
+      /En línea · Privado/i,
     )
     await c.evaluate(() => dialog.close())
     await page(c, 1)
@@ -182,7 +190,6 @@ async function run() {
     for (const p of pages) console.error((await p.locator('#duel').innerText()).slice(0, 550))
     throw e
   } finally {
-    stop()
     await b.close()
     server.close()
     await db.terminate()

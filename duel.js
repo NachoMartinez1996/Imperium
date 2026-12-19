@@ -215,7 +215,7 @@
     if (!allowed || privateBusy) return message('Esperá la confirmación anterior.')
     if (!navigator.onLine) return message('Volvé a conectarte antes de dar una orden.')
     // Las partidas antiguas siguen pasando por el árbitro. Las nuevas son privadas por defecto.
-    let local = a.type === 'create' ? !a.arbiter : privateGame
+    let local = a.type === 'create' ? true : privateGame
     if (a.type === 'join') {
       privateBusy = true
       try {
@@ -446,7 +446,7 @@
             amount('Duración en horas • 0 para jugar sin límite', 'limit', 0, 0, 8760) +
             choice('Victoria', 'goal', wins) +
             '<label><input type="checkbox" name="events" checked> Cartas de la Providencia</label>' +
-            '<label><input type="checkbox" name="arbiter"> Usar árbitro externo (opcional)</label><p>Por defecto, partida privada sin servidor. Ambos dispositivos confían en el motor del juego. Los plazos transcurridos se liquidan al volver a abrir; los avisos con la app cerrada requieren árbitro.</p>'),
+            '<p>Partida privada mediante Firebase: no necesitás una computadora encendida. Los plazos transcurridos se calculan cuando alguien vuelve a abrir la partida.</p>'),
       join ? 'Ingresar a la partida' : 'Crear y obtener invitación',
     )
   }
@@ -974,7 +974,6 @@
     let a = { type }
     if (type === 'create' || type === 'join') {
       Object.assign(a, { name: d.name, color: d.color, sigil: d.sigil })
-      if (type === 'create') a.arbiter = !!d.arbiter
       if (type === 'create')
         a.o = {
           kind: d.kind,

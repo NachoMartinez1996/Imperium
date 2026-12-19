@@ -1,1 +1,1 @@
-{"version":"2.2.0","notes":"Duelos privados sin computadora ni servidor encendido: Firebase sincroniza las partidas y el tiempo se recupera al entrar. Las tres modalidades, el árbitro opcional y tus campañas y logros se conservan."}
+{"version":"2.2.1","notes":"El invitado personaliza nombre, emblema y color al abrir el enlace. Las partidas nuevas usan Firebase sin mostrar el árbitro externo; las antiguas siguen siendo compatibles."}
