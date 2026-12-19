@@ -8,7 +8,7 @@ def block(file, start, stop):
 code = """// Generado con python tools/balance.py. No editar a mano.
 const modes=['Tierra','Países ficticios','Mundo aleatorio']
 """
-code += block("strategy.js", "modes.push", "const marks=" ).split("function revenue")[0]
+code += block("strategy.js", "modes.push", "const marks=" ).split("function rentTotal")[0]
 code += block("imperium.js","const names=","const count=")
 code += block("chronicles.js","const districts=","const memories=")
 code += block("strategy.js","function makeWorld","function fresh")

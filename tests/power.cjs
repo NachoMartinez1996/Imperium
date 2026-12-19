@@ -1,0 +1,108 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const P=require('../power.js'),E=require('../server/engine.cjs'),B=require('../server/balance.cjs')
+const A={name:'Norte',color:'#228866',sigil:'★'}, D={name:'Sur',color:'#ee3322',sigil:'♜'}
+function game(clock='turn',extra={}){
+  const g=E.create({kind:'duel',mode:0,level:1,goal:'both',clock,ai:false,events:false,limit:0,power:true,fog:true,...extra},A,0)
+  E.join(g,D,0);return g
+}
+const act=(g,i,type,extra={})=>E.command(g,i,{type,...extra})
+const round=g=>{act(g,0,'end');act(g,1,'end')}
+const buy=(g,k,z=0)=>act(g,0,'build',{zone:z,kind:k})
+test('capacidad, pausa, prioridad y déficit sin deuda',()=>{
+ const solar={kind:18,level:1}, academy={kind:17,level:1},factory={kind:13,level:1,rent:true,priority:0}
+ const grid=()=>P.grid([solar,academy,factory],()=>500)
+ assert.deepEqual(P.summary(grid()),{supply:8,requested:14,used:8,balance:-6,money:500,soldiers:0,research:0,inactive:1})
+ factory.priority=2
+ assert.equal(grid().soldiers,6);assert.equal(grid().money,0);assert.equal(grid().used,6)
+ solar.paused=true;assert.equal(grid().soldiers,0)
+ solar.paused=false;solar.level=2;assert.equal(grid().soldiers,6);assert.equal(grid().money,500)
+})
+test('36 combinaciones iniciales, recuperación y academia automática por modalidad',()=>{
+ for(let level=0;level<4;level++)for(const clock of ['turn','live','delay'])for(let mode=0;mode<3;mode++){
+  const g=game(clock,{level,mode}),p=g.players[0]
+  assert.equal(p.money,800);assert.equal(p.army,100);assert.deepEqual(E.economy(g,0),E.economy(g,1))
+  buy(g,18);assert.equal(E.economy(g,0).supply,8);assert.ok(p.money>=0)
+  if(clock==='turn')for(let n=0;n<20;n++)round(g)
+  else E.advance(g,20*E.STEP)
+  assert.ok(p.money>=B.propertyCost(17,B.rules(g.worlds[1])))
+  buy(g,17);const money=p.money,army=p.army,rate=E.economy(g,0).rate
+  assert.equal(E.economy(g,0).size,30)
+  if(clock==='turn'){E.advance(g,g.at+60*E.STEP);assert.equal(p.army,army);round(g)}
+  else E.advance(g,g.at+E.STEP)
+  assert.equal(p.money,money+rate);assert.equal(p.army,army+30)
+  const id=g.worlds[1].zones[0].props[0].id
+  act(g,0,'powerPause',{zone:0,id});assert.equal(E.economy(g,0).size,0)
+  const before=p.army
+  if(clock==='turn')round(g);else E.advance(g,g.at+E.STEP)
+  assert.equal(p.army,before)
+  act(g,0,'powerPause',{zone:0,id});assert.equal(E.economy(g,0).size,30)
+  assert.throws(()=>act(g,0,'rent',{zone:0,id:g.worlds[1].zones[0].props[1].id}),E.Invalid)
+ }
+})
+test('tiempo real fraccionado, demora, resolución única y niebla opcional',()=>{
+ for(const fog of [true,false]){
+  const g=game('delay',{fog});g.players[0].money=10000;buy(g,18);buy(g,17)
+  g.players[0].army=500;g.worlds[1].zones[1].owner=1
+  act(g,0,'attack',{zone:1,n:250})
+  const seen=E.view(g,1)
+  assert.equal(seen.pending[0].n,fog?null:250)
+  assert.equal(E.view(g,0).pending[0].n,250)
+  assert.equal(seen.rival.army,fog?undefined:250)
+  assert.equal(seen.log[0].text.includes('250 soldados'),!fog)
+  const a=structuredClone(g),b=structuredClone(g),end=4*E.STEP+123
+  E.advance(a,end)
+  for(let t=1234;t<end;t+=1234)E.advance(b,t)
+  E.advance(b,end)
+  assert.equal(a.players[0].army,b.players[0].army);assert.equal(a.players[0].money,b.players[0].money)
+  const due=g.pending[0].due;E.advance(g,due)
+  const army=g.players[0].army;E.advance(g,due);assert.equal(g.players[0].army,army);assert.equal(g.pending.length,0)
+ }
+})
+test('migración pactada conserva capital, propiedades, contratos y curso',()=>{
+ const g=game('turn',{power:false,fog:null});const p=g.players[0];p.money=10000
+ buy(g,0);buy(g,17);buy(g,2)
+ for(const b of g.worlds[1].zones[0].props)act(g,0,'rent',{zone:0,id:b.id})
+ act(g,0,'train');const before=structuredClone(p)
+ act(g,0,'powerMigrate',{enabled:true});assert.equal(g.o.power,false)
+ act(g,1,'powerMigrate',{enabled:true});assert.equal(g.o.power,true)
+ assert.equal(p.money,before.money);assert.equal(p.army,before.army);assert.deepEqual(p.course,before.course)
+ const [home,academy,solar]=g.worlds[1].zones[0].props
+ assert.equal(home.legacyPower,2);assert.equal(academy.rent,false);assert.equal(solar.rent,false)
+ assert.equal(E.economy(g,0).rental,60)
+ assert.throws(()=>act(g,0,'powerMigrate',{enabled:true}),E.Invalid)
+ round(g);assert.equal(p.army,230);assert.equal(p.course,undefined)
+})
+test('mejoras masivas, venta y transferencia de generación sin doble producción',()=>{
+ const g=game();g.players[0].money=10000
+ buy(g,18);buy(g,17);buy(g,20)
+ act(g,0,'bulk');assert.ok(g.worlds[1].zones[0].props.every(b=>b.level===3))
+ const e=E.economy(g,0);assert.equal(e.supply,24);assert.equal(e.requested,30);assert.equal(e.inactive,1)
+ act(g,0,'powerPriority',{zone:0,id:g.worlds[1].zones[0].props[2].id});assert.ok(E.economy(g,0).used<=24)
+ act(g,0,'sell',{zone:0,id:g.worlds[1].zones[0].props[0].id});assert.equal(E.economy(g,0).size,0)
+})
+test('IA construye y forma con presupuesto; simulación de estilos y dificultades',()=>{
+ for(let level=0;level<4;level++){
+  const r=B.rules({mode:0,level}),zones=[{props:[]} ,{props:[]},{props:[]}];let money=0,formed=0
+  for(let t=0;t<120;t++){const d=P.developAI(zones,money,r,k=>B.propertyCost(k,r),b=>B.rentIncome(b,r),1,1+level*.35);money=d.money;formed+=d.formed;assert.ok(money>=0&&d.net.used<=d.net.supply)}
+  assert.ok(zones.some(z=>z.props.some(b=>P.isGenerator(b.kind)))&&formed>0)
+  const g=game('turn',{level});g.players[0].money=100000
+  buy(g,18);buy(g,0);buy(g,17);act(g,0,'rent',{zone:0,id:g.worlds[1].zones[0].props[1].id})
+  assert.ok(E.economy(g,0).rental>0&&E.economy(g,0).size>0)
+ }
+})
+test('Odiseas nuevas conservan producción de academias al avanzar, 39 viajes por variante',()=>{
+ for(const kind of ['race','coop']){
+  const g=game('live',{kind})
+  for(let n=1;n<=40;n++){
+   const w=g.worlds[n],p=g.players[0]
+   p.money=1e9;buy(g,18);buy(g,17)
+   assert.equal(E.economy(g,0).size,((p.legacyFormation||0)+P.troops({kind:17,level:1},n))*5)
+   for(const z of w.zones)if(z.cap!==1)z.owner=0
+   E.evaluate(g)
+   if(n===40)break
+   act(g,0,'ship');if(kind==='coop'){g.players[1].money=1e9;act(g,1,'ship')}
+   act(g,0,'travel');assert.ok(g.players[0].legacyFormation>0)
+  }
+  assert.equal(g.result.winner,kind==='coop'?2:0)
+ }
+})

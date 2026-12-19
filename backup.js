@@ -11,8 +11,11 @@
   }
   const extraCost=(price,level)=>(level>1?Math.round(price*.6):0)+(level>2?price:0)
   function checkInvestment(p,world,g,old){
-    object(p,['kind','rent','level','invested'],old?[]:['priorLevel'])
+    object(p,['kind','rent','level','invested'],old?[]:['priorLevel','legacyPower','paused','priority'])
     valid(int(p.kind,old?2:props.length-1)&&int(p.level,3)&&p.level>0&&typeof p.rent==='boolean'&&int(p.invested))
+    if('legacyPower'in p)valid(int(p.legacyPower, (ImperiumPower.loads[p.kind]||0)*p.level)&&ImperiumPower.isEconomic(p.kind)&&g.power===1)
+    if('paused'in p)valid(typeof p.paused==='boolean')
+    if('priority'in p)valid(int(p.priority,2))
     const price=propertyCost(p.kind,old?levels[g.level]:rules(world))
     if(!old&&!('priorLevel'in p)){
       valid(p.invested===price+extraCost(price,p.level))
@@ -43,7 +46,7 @@
       valid(plain(z.name,48)&&int(z.x,1080)&&int(z.y,486)&&int(z.owner,2)&&int(z.d))
       valid(Array.isArray(z.links)&&z.links.length>0&&z.links.length<=14&&new Set(z.links).size===z.links.length)
       valid(z.links.every(j=>int(j,14)&&j!==i&&Array.isArray(zones[j]?.links)&&zones[j].links.includes(i)))
-      valid(Array.isArray(z.props)&&z.props.length<=(z.owner===1?3:0))
+      valid(Array.isArray(z.props)&&z.props.length<=(z.owner===1||g.power===1&&z.owner===2?3:0))
       for(const p of z.props)checkInvestment(p,world,g,old)
     }
     const graph=new Set([0])
@@ -58,7 +61,7 @@
   function checkGame(g,index,old){
     if(g===null)return
     object(g,['mode','level','moves','total','workers','money','peak','last','log','zones','past','worldMoves','stats'],
-      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['journal','revision','prior','arrival','dual','shuttle','activity','course','autoTraining','graduated','entryIncome']])
+      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['journal','revision','prior','arrival','dual','shuttle','activity','course','autoTraining','graduated','entryIncome','power','powerCarry','aiMoney']])
     valid(g.mode===index&&int(g.level,3)&&int(g.moves)&&int(g.worldMoves)&&int(g.total)&&int(g.workers,g.total))
     valid(number(g.money)&&int(g.last,8640000000000000)&&int(g.peak)&&g.peak>=g.total)
     if('focus'in g)valid(int(g.focus,14))
@@ -76,6 +79,9 @@
       valid(g.revision===2&&(g.mode!==3||g.level===levelAt(stage(g))))
       if('journal'in g)valid(Array.isArray(g.journal)&&g.journal.length<=250&&g.journal.every(e=>int(e.at,8640000000000000)&&plain(e.text,700)))
       if('entryIncome'in g)valid(g.mode===3&&int(g.entryIncome))
+      if('power'in g)valid(g.power===1)
+      if('powerCarry'in g)valid(g.power===1&&int(g.powerCarry,59999))
+      if('aiMoney'in g)valid(g.power===1&&int(g.aiMoney))
       if('autoTraining'in g)valid(typeof g.autoTraining==='boolean')
       if('graduated'in g)valid(int(g.graduated,g.stats.recruits))
       if('course'in g){
@@ -84,9 +90,10 @@
       }
       if('activity'in g){
         const a=g.activity
-        object(a,['from','to','base','work','rents','earned','soldiersReady','attack'])
+        object(a,['from','to','base','work','rents','earned','soldiersReady','attack'],['energy'])
         valid(int(a.from,a.to)&&int(a.to,g.last)&&int(a.base)&&int(a.work)&&int(a.rents))
-        valid(int(a.soldiersReady)&&a.soldiersReady%100===0&&typeof a.attack==='boolean')
+        valid(int(a.soldiersReady)&&typeof a.attack==='boolean')
+        if(a.energy){object(a.energy,['supply','requested','used','balance','soldiers','inactive']);valid(['supply','requested','used','soldiers','inactive'].every(k=>int(a.energy[k]))&&Number.isSafeInteger(a.energy.balance)&&a.energy.balance===a.energy.supply-a.energy.requested&&a.energy.used<=a.energy.supply)}
         valid(Array.isArray(a.earned)&&a.earned.length<=marks.length&&a.earned.every(key=>marks.some(([id])=>id===key)))
       }
       if('prior'in g){
@@ -101,8 +108,8 @@
     }
     let moves=g.worldMoves
     for(const [i,w] of g.past.entries()){
-      object(w,['zones','outcome','moves'],old?[]:['number','arrival','dual'])
-      if(!old){valid(w.number===i+1);checkTravel(w,g)}
+      object(w,['zones','outcome','moves'],old?[]:['number','arrival','dual','power'])
+      if(!old){valid(w.number===i+1&&(!('power'in w)||w.power===1));checkTravel(w,g)}
       valid(['economic','military'].includes(w.outcome)&&int(w.moves))
       checkMap(w,g,old)
       moves+=w.moves

@@ -25,8 +25,16 @@
     builder: 18,
     cadets: 1000,
     industry: 1000000,
+    spark: 1,
+    grid: 60,
+    renewables: 3,
+    academyGrid: 3,
   }
   const entries = [
+    ['spark','Primera chispa','Construí una instalación generadora de energía.','Energía','Individual y en línea'],
+    ['grid','Red imperial','Alcanzá 60 unidades de capacidad eléctrica instalada.','Energía','Individual y en línea',60],
+    ['renewables','Energía diversificada','Construí tres tipos de generadores.','Energía','Individual y en línea',3],
+    ['academyGrid','Ciudad de cadetes','Alcanzá una academia de nivel 3.','Ejército','Individual y en línea',3],
     [
       'builder',
       'Ciudad enciclopédica',
@@ -184,7 +192,7 @@
       rent: leases.length,
       tower: Math.max(0, ...buildings.map((b) => b.level)),
       finance: Math.floor(money),
-      variety: new Set(leases.map((b) => groups[b.kind][4])).size,
+      variety: new Set(buildings.map((b) => groups[b.kind][4])).size,
       perfect: Math.max(0, ...zones.map((z) => z.props.filter((b) => b.rent && b.level === 3).length)),
       trader: sales,
       envoy: treaties,
@@ -193,6 +201,10 @@
       builder: new Set(buildings.map((b) => b.kind)).size,
       cadets: trained,
       industry: Math.floor(income),
+      spark: Number(buildings.some(b=>[2,15,16,18,19].includes(b.kind))),
+      grid: buildings.reduce((n,b)=>n+(({2:24,15:16,16:60,18:8,19:32})[b.kind]||0)*b.level,0),
+      renewables: new Set(buildings.filter(b=>[2,15,16,18,19].includes(b.kind)).map(b=>b.kind)).size,
+      academyGrid: Math.max(0,...buildings.filter(b=>b.kind===17).map(b=>b.level)),
     }
   }
   const api = { general, goals, entries, merge, measure, shared }

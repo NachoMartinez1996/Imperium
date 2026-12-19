@@ -56,6 +56,7 @@
       a.produced + a.rents,
       g.graduated || 0,
     )
+    if(g.power!==1)for(const id of ['spark','grid','renewables','academyGrid'])delete progress[id]
     // Los mejores valores de campañas diferentes se comparan, nunca se suman.
     progress.advance = Math.max(held(g), g.past.length ? 2 : 0)
     progress.network = [g, ...g.past].filter((w) => rentTotal(w) > 0).length

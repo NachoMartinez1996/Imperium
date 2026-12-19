@@ -24,7 +24,11 @@ const props=[
  ['Astillero',7200,1150,'🚀','Industria',220,400],
  ['Parque eólico',950,225,'🌬️','Energía',218,325],
  ['Central de fusión',4300,890,'⚡','Energía',225,350],
- ['Academia militar',1250,165,'🎖️','Formación',195,310]
+ ['Academia militar',1250,165,'🎖️','Formación',195,310],
+ ['Planta solar',400,0,'🔆','Energía',100,100],
+ ['Central hidroeléctrica',2300,0,'🌊','Energía',100,100],
+ ['Banco',1100,240,'🏦','Finanzas',200,320],
+ ['Centro de investigación',1400,0,'🔬','Investigación',100,100]
 ]
 const academy=17
 const categories=[...new Set(props.map(p=>p[4]))]
@@ -65,12 +69,6 @@ const rentUnit=(kind,r=rules())=>Math.round(props[kind][2]*r.rent/100)
 const rentIncome=(p,r=rules())=>Math.round(rentUnit(p.kind,r)*(p.level===1?100:props[p.kind][p.level+3])/100)
 const resale=p=>Math.floor(p.invested*.8)
 const holdings=g=>g.zones.filter(z=>z.owner===1).flatMap(z=>z.props)
-function rentTotal(g){
-  const r=rules(g)
-  let total=0
-  for(const z of g.zones)if(z.owner===1)for(const p of z.props)if(p.rent)total+=rentIncome(p,r)
-  return total
-}
 const names='Argentina|Brasil|Andes|México|Canadá|Europa|Magreb|África austral|Oriente|Siberia|India|China|Japón|Oceanía|Indonesia'.split('|')
 const points=[[364,361],[419,297],[311,277],[261,189],[228,76],[570,100],[544,191],[611,326],[682,177],[817,69],[774,211],[859,146],[961,149],[940,335],[883,266]]
 

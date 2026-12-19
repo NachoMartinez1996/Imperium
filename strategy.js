@@ -23,7 +23,11 @@ const props=[
  ['Astillero',7200,1150,'🚀','Industria',220,400],
  ['Parque eólico',950,225,'🌬️','Energía',218,325],
  ['Central de fusión',4300,890,'⚡','Energía',225,350],
- ['Academia militar',1250,165,'🎖️','Formación',195,310]
+ ['Academia militar',1250,165,'🎖️','Formación',195,310],
+ ['Planta solar',400,0,'🔆','Energía',100,100],
+ ['Central hidroeléctrica',2300,0,'🌊','Energía',100,100],
+ ['Banco',1100,240,'🏦','Finanzas',200,320],
+ ['Centro de investigación',1400,0,'🔬','Investigación',100,100]
 ]
 const academy=17
 const categories=[...new Set(props.map(p=>p[4]))]
@@ -65,10 +69,27 @@ const rentIncome=(p,r=rules())=>Math.round(rentUnit(p.kind,r)*(p.level===1?100:p
 const resale=p=>Math.floor(p.invested*.8)
 const holdings=g=>g.zones.filter(z=>z.owner===1).flatMap(z=>z.props)
 function rentTotal(g){
+  if(g.power===1)return powerGrid(g).money
   const r=rules(g)
   let total=0
   for(const z of g.zones)if(z.owner===1)for(const p of z.props)if(p.rent)total+=rentIncome(p,r)
   return total
+}
+function powerGrid(w,auto=s?.autoTraining!==false){
+  return ImperiumPower.grid(holdings(w),b=>rentIncome(b,rules(w)),auto,stage(w))
+}
+function powerTotals(g=s){
+  const nets=[g,...g.past].map(w=>powerGrid(w,g.autoTraining!==false))
+  return nets.reduce((a,n)=>{for(const k of ['supply','requested','used','balance','soldiers'])a[k]+=n[k];a.inactive+=n.offline.size;return a},{supply:0,requested:0,used:0,balance:0,soldiers:0,inactive:0})
+}
+function migratePower(g){
+  if(g.power===1)return
+  for(const w of [g,...g.past]){
+    w.power=1
+    for(const b of holdings(w)) ImperiumPower.retrofit(b)
+  }
+  g.autoTraining=true
+  g.powerCarry=0
 }
 function revenue(){
   const r=rules()
@@ -95,10 +116,27 @@ function accrue(g,now,base,rents){
 }
 function settle(now=Date.now()){
   if(!s||!produces(s))return
-  const elapsed=now-s.last
+  const from=s.last,elapsed=now-from
+  if(s.power!==1){
+    // La ausencia previa se liquida una sola vez con sus reglas originales.
+    if(elapsed>0){const r=revenue();accrue(s,now,r.base+r.work,r.rents);automaticCourses(from,now,r.base+r.work+r.rents)}
+    migratePower(s)
+    if(s.course&&s.course.until<=now){
+      const n=s.course.size;delete s.course;s.total+=n;s.stats.recruits+=n;s.graduated=(s.graduated||0)+n
+      if(!s.end)mobilize();else s.peak=Math.max(s.peak,s.total)
+    }
+    return
+  }
   if(elapsed<=0)return
-  const from=s.last,r=revenue(),gain=accrue(s,now,r.base+r.work,r.rents)
-  automaticCourses(from,now,r.base+r.work+r.rents)
+  const r=revenue(),gain=accrue(s,now,r.base+r.work,r.rents)
+  const formed=ImperiumPower.formation(powerTotals().soldiers,elapsed,s.powerCarry||0)
+  s.powerCarry=formed.carry
+  let count=formed.count
+  if(s.course&&s.course.until<=now){count+=s.course.size;delete s.course}
+  if(count){
+    s.total+=count;s.stats.recruits+=count;s.graduated=(s.graduated||0)+count
+    if(!s.end)mobilize();else s.peak=Math.max(s.peak,s.total)
+  }
   return gain
 }
 const emptyStats=()=>({recruits:0,losses:0,enemyLosses:0,attacks:0,won:0,defenses:0,repelled:0,treaties:0,joined:0,
@@ -165,7 +203,7 @@ function makeWorld(game){
 }
 function fresh(){
   if(playing)return
-  s={revision:2,mode,level:mode===3?0:newLevel,past:[],peak:200,money:800,total:100,workers:0,last:Date.now(),log:[],moves:0,worldMoves:0,stats:emptyStats()}
+  s={revision:2,power:1,powerCarry:0,autoTraining:true,mode,level:mode===3?0:newLevel,past:[],peak:200,money:800,total:100,workers:0,last:Date.now(),log:[],moves:0,worldMoves:0,stats:emptyStats()}
   s.zones=makeWorld(s)
   sel=1
   log('Base establecida en '+s.zones[0].name+'. Cien soldados a tus órdenes.')
@@ -191,7 +229,7 @@ function launchPanel(){
   if(!transit(s))return ''
   const to=planetNames[stage(s)],r=odysseyRules[stage(s)]
   return '<div class="launch"><small>Próximo destino · '+r.name+'</small><h2>'+to+'</h2>'+
-    '<p>'+fmt(r.unit)+' monedas por soldado. La IA recibirá al menos '+fmt(r.base)+' refuerzos por turno.</p>'+
+    '<p>'+fmt(r.unit)+' monedas por soldado. La IA contará con una economía y guarniciones más fuertes.</p>'+
     (s.shuttle?'<p>Transbordador listo. Podés partir cuando quieras.</p><button id="advance" class="primary" onclick="confirmTrip()">Viajar a '+to+' →</button>':
       '<div id="funding"></div><button id="purchaseShuttle" class="primary" onclick="buyShuttle()">Comprar transbordador · '+fmt(rules().shuttle)+'</button>')+'</div>'
 }
@@ -226,13 +264,14 @@ function nextWorld(){
   if(!playing||!transit(s)||!s.shuttle||!s.end||s.invasion||!dialog.open||!$('#confirmTravel'))return
   dialog.close()
   settle()
-  const old={number:stage(s),zones:s.zones,outcome:s.outcome,moves:s.worldMoves}
+  const old={number:stage(s),zones:s.zones,outcome:s.outcome,moves:s.worldMoves,power:1}
   if(s.arrival)old.arrival=s.arrival
   if(s.dual)old.dual=true
   s.past.push(old)
   for(const key of ['end','outcome','invasion','shuttle','arrival','dual'])delete s[key]
   s.level=levelAt(stage(s))
   s.reserve=0
+  s.aiMoney=0
   s.worldMoves=0
   s.zones=makeWorld(s)
   sel=1;tab=0;zoom=false;estateIndex=-1
@@ -257,10 +296,10 @@ function targets(g){
   return {territories,leases,top,rent,cash}
 }
 function goals(){
-  const t=targets(s),leased=holdings(s).filter(p=>p.rent&&p.level>=2)
+  const t=targets(s),net=powerGrid(s),leased=holdings(s).filter(p=>p.rent&&p.level>=2&&(s.power!==1||net.online.has(p)))
   const list=[['Sectores en este mundo',held(s),t.territories],['Alquileres locales de nivel 2 o 3',leased.length,t.leases]]
   if(t.top)list.push(['De ellos, al nivel máximo',leased.filter(p=>p.level===3).length,t.top])
-  return [...list,['Renta local por minuto',rentTotal(s),t.rent],['Monedas en reserva',Math.floor(s.money),t.cash]]
+  return [...list,['Ingresos locales por minuto',rentTotal(s),t.rent],['Monedas en reserva',Math.floor(s.money),t.cash]]
 }
 const eligible=()=>!s.end&&!victory(s)&&!s.invasion&&goals().every(([,actual,goal])=>actual>=goal)
 function meter([label,value,target]){
@@ -269,10 +308,11 @@ function meter([label,value,target]){
 function mission(){
   settle()
   modal('<small>'+planet(s)+' · '+difficulty(s)+'</small><h2>Condiciones de victoria</h2>'+
-    '<h3>Militar</h3>'+meter(['Controlá todo el mapa',held(s),15])+'<p>La victoria es automática al conquistar el último sector. La IA recibe '+fmt(rules().base)+' refuerzos por turno y '+fmt(rules().extra)+' por sector adicional. Cada territorio independiente suma '+fmt(rules().neutral)+'.</p>'+
+    '<h3>Desarrollo energético</h3>'+meter(['Capacidad instalada local',powerGrid(s).supply,8+Math.floor((stage(s)-1)/5)*8])+meter(['Soldados formados por minuto',powerGrid(s).soldiers,6*(1+Math.floor((stage(s)-1)/5))])+'<p>Metas orientativas de desarrollo; no son requisitos obligatorios de victoria.</p>'+
+    '<h3>Militar</h3>'+meter(['Controlá todo el mapa',held(s),15])+'<p>La victoria es automática al conquistar el último sector. La IA invierte sus ingresos en infraestructura, academias y reclutamiento. Cada territorio independiente suma '+fmt(rules().neutral)+'.</p>'+
     (victory(s)?'<p>Ya ganaste. Podés seguir jugando en este mundo.</p>':'<h3>Económica</h3><p>Podés ganar sin conquistar el resto del mapa. Cumplí todos los objetivos a la vez y elegí declarar la victoria.</p>'+
     '<div id="goals"></div><p id="goalHint"></p><button class="primary" id="declare" onclick="economicWin()">Declarar victoria económica</button>')+
-    (s.mode===3&&stage(s)>1&&!victory(s)?'<p>La renta y los contratos cuentan solo en '+planet(s)+'. La reserva considera el costo local, el viaje y el mayor ingreso por minuto registrado al llegar a un mundo. La meta queda fija hasta el próximo viaje.</p>':'')+
+    (s.mode===3&&stage(s)>1&&!victory(s)?'<p>Los ingresos productivos y los contratos cuentan solo en '+planet(s)+'. La reserva considera el costo local, el viaje y el mayor ingreso por minuto registrado al llegar a un mundo. La meta queda fija hasta el próximo viaje.</p>':'')+
     (stage(s)<limit(s)?'<h3>Salida hacia '+planetNames[stage(s)]+'</h3>'+(s.shuttle?'<p>Transbordador comprado.</p>':'<p>Después de ganar, comprá el transbordador desde el resultado.</p><div id="funding"></div>'):''))
   updateFunding()
   refreshGoals()
@@ -312,7 +352,7 @@ const marks=[
   ['jump','Salto orbital','Llegá a Nerea en Odisea.',g=>g.past.length>0],
   ['galaxy','Más allá de la Tierra','Completá Odisea.',g=>g.mode===3&&victory(g)&&!transit(g)],
   ['ultimate','Leyenda','Unificá los 15 sectores de Última en Extremo.',g=>g.mode===3&&g.level===3&&g.outcome==='military'&&!transit(g)],
-  ['variety','Ciudad diversa','Alquilá inmuebles de cinco categorías distintas.',g=>new Set(allHoldings(g).filter(p=>p.rent).map(p=>props[p.kind][4])).size>=5],
+  ['variety','Ciudad diversa','Reuní inmuebles de cinco categorías distintas.',g=>new Set(allHoldings(g).map(p=>props[p.kind][4])).size>=5],
   ['perfect','Barrio modelo','Alquilá tres edificios de nivel 3 en un mismo sector.',g=>[g,...g.past].some(w=>w.zones.some(z=>z.owner===1&&z.props.filter(p=>p.rent&&p.level===3).length===3))],
   ['trader','Corredor inmobiliario','Vendé diez propiedades en una campaña.',g=>g.stats.sales>=10],
   ['envoy','Embajada','Conseguí cinco rendiciones en una campaña.',g=>g.stats.treaties>=5],
@@ -353,7 +393,7 @@ function report(){
   modal('<small>'+stageText(s)+' · '+difficulty(s)+'</small><h2>Estadísticas</h2>'+
     (s.legacy?'<p>Los contadores nuevos registran las acciones desde la actualización a 1.4.0. El mapa y los turnos conservan el progreso anterior.</p>':'')+
     '<h3>Campaña militar</h3>'+pairs([['Turnos',s.moves],['Sectores en tu poder',r.sectors],['Ataques con combate',a.attacks],['Ataques ganados',a.won],['Defensas resistidas',a.repelled],['Defensas totales',a.defenses],['Bajas propias',a.losses],['Bajas rivales',a.enemyLosses],['Reclutas',a.recruits],['Rendiciones',a.treaties],['Soldados incorporados',a.joined]])+
-    '<h3>Economía</h3>'+pairs([['Producción acumulada',a.produced],['Alquileres cobrados',a.rents],['Ventas cobradas',a.sold],['Gasto militar',a.onTroops],['Inversión inmobiliaria',a.onBuildings],['Transbordadores',a.onTravel],['Construcciones',a.built],['Mejoras',a.upgraded],['Ventas',a.sales],['Base y territorios por min',r.base],['Trabajo por min',r.work],['Alquileres por min',r.rents],['Saldo',s.money]])+
+    '<h3>Economía</h3>'+pairs([['Producción acumulada',a.produced],['Ingresos de instalaciones',a.rents],['Ventas cobradas',a.sold],['Gasto militar',a.onTroops],['Inversión inmobiliaria',a.onBuildings],['Transbordadores',a.onTravel],['Construcciones',a.built],['Mejoras',a.upgraded],['Ventas',a.sales],['Base y territorios por min',r.base],['Trabajo por min',r.work],['Instalaciones por min',r.rents],['Saldo',s.money]])+
     (s.journal?.length?'<details><summary>Historial de campaña · '+s.journal.length+'</summary>'+s.journal.map(e=>'<p>'+new Date(e.at).toLocaleString('es-AR',{hour12:false})+' · '+e.text+'</p>').join('')+'</details>':'')+
     (s.mode===3?'<h3>Recorrido de Odisea</h3>'+s.past.map(archiveEntry).join('')+'<article><b>'+stage(s)+' · '+planet(s)+'</b> · '+s.worldMoves+' turnos</article>':''))
 }

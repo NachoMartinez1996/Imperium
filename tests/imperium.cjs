@@ -43,12 +43,7 @@ async function runSuite(){
  let browser
  try{
   browser=await chromium.launch({executablePath:process.env.IMPERIUM_CHROME||undefined})
-  await test(browser,url,management)
-  await test(browser,url,economicJourney)
-  await test(browser,url,economy)
-  await test(browser,url,campaigns)
-  await test(browser,url,readingAndCombat)
-  await test(browser,url,legacySaves)
+  for(const run of [management,economicJourney,economy,campaigns,readingAndCombat,legacySaves])if(!process.env.IMPERIUM_CASE||process.env.IMPERIUM_CASE===run.name)await test(browser,url,run)
  }finally{
   await browser?.close()
   server.close()
@@ -137,23 +132,22 @@ async function economy(p,ctx,url){
  await click('#recruitButton')
  assert.deepEqual(await p.evaluate(()=>[s.money,s.total,s.stats.onTroops]),[744,108,56])
  await click('nav button:nth-child(3)')
- await click('[onclick="buy(0)"]')
- await click('[onclick="rent(0)"]')
- await click('.upgrade')
- assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.built,s.stats.upgraded,rate()]),[360,1,1,320])
+ await click('[onclick="confirmProperty(18)"]');await click('#confirmProperty')
+ await click('[onclick="confirmProperty(0)"]');await click('#confirmProperty')
+ await click('[onclick="rent(1)"]')
+ await click('.upgrade[onclick="confirmProperty(1,true)"]');await click('#confirmProperty')
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.built,s.stats.upgraded,rate()]),[40,2,1,320])
  await p.evaluate(()=>window.now+=60000)
- await click('.upgrade')
- assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.rents,s.stats.produced,rate()]),[440,108,212,374])
- await click('.sale')
+ await click('.upgrade[onclick="confirmProperty(1,true)"]');await click('#confirmProperty')
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.rents,s.stats.produced,rate()]),[120,108,212,374])
+ await click('.sale[onclick="offerSale(1)"]')
  await click('#confirmSale')
- assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.sold,s.stats.sales,rate()]),[939,499,1,212])
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.stats.sold,s.stats.sales,rate()]),[619,499,1,212])
  await p.evaluate(()=>{
    s.money=100000
    for(let i=0;i<8;i++)s.zones[i].owner=1
-   for(let i=0;i<2;i++){
-     sel=i
-     for(let j=0;j<3;j++){buy(2);rent(j);upgrade(j)}
-   }
+   s.zones[0].props=[];sel=2;buy(16);upgrade(0)
+   for(let i=0;i<2;i++){sel=i;for(let j=0;j<3;j++){buy(7);rent(j);upgrade(j)}}
    s.invasion={from:12,to:0,force:40}
    sync()
  })
@@ -175,9 +169,8 @@ async function economy(p,ctx,url){
  assert.equal(await p.evaluate(()=>stage(s)),1)
  await click('#keepPlaying')
  await click('nav button:nth-child(3)')
- await click('[onclick="rent(0)"]')
- await click('[onclick="rent(0)"]')
- await p.evaluate(()=>{window.now+=300000})
+ await p.evaluate(()=>{sel=0;draw();rent(0);rent(0)})
+ await p.evaluate(()=>{window.now=Math.max(window.now,s.last)+Math.ceil(Math.max(0,rules().shuttle-s.money)/rate()*60000)+1000;settle();draw()})
  await click('#showResult')
  await p.waitForFunction(()=>!$('#purchaseShuttle').disabled)
  await click('#purchaseShuttle')
@@ -201,7 +194,7 @@ async function economy(p,ctx,url){
  assert.ok(await p.evaluate(()=>stage(s)===2&&geography(s)===1&&s.zones[0].name==='Vega'&&s.stats.recruits===8&&!eligible()))
  await click('nav button:nth-child(3)')
  await p.locator('#estateWorld').selectOption('0')
- await click('.upgrade[onclick="upgrade(0)"]')
+ await click('.upgrade[onclick="confirmProperty(0,true)"]');await click('#confirmProperty')
  assert.equal(await p.evaluate(()=>s.past[0].zones[0].props[0].level),3)
  await marks('properties')
  await click('button[onclick="report()"]')
@@ -317,10 +310,10 @@ async function campaigns(p,ctx,url){
          titles.add(chapter(s)[0])
          for(let i=0;i<15;i++)stories.add(sectorStory(s,i))
          expect(s.zones.every(z=>z.owner===1||z.d>0),'garrisons')
-         earn(3*propertyCost(0))
-         sel=0;buy(0);rent(0);upgrade(0);upgrade(0)
+         earn(3*propertyCost(0)+propertyCost(18))
+         sel=0;buy(0);rent(0);upgrade(0);upgrade(0);buy(18)
          expect(s.zones[0].props[0]?.level===3,'level')
-         rentSum+=3*rentUnit(0)
+         rentSum=revenue().rents
        }
        while(!s.end&&s.worldMoves<22){
          if(s.invasion){
@@ -345,13 +338,14 @@ async function campaigns(p,ctx,url){
          buyShuttle();buyShuttle()
          expect(s.money===balance-cost&&s.shuttle,'shuttle')
          const before=[s.total,s.money,s.workers,s.moves,rentTotal(s)]
+         const formation=powerTotals().soldiers;rentSum=revenue().rents
          clock+=60000
          const production=rate()
          confirmTrip();nextWorld();dialog.close()
          const e=s.arrival,type=flightCards[e.id][2]
          events.add(e.id)
          expect(e.delta!==0&&!s.shuttle&&stage(s)===n+1,'event')
-         expect(s.total===before[0]+(type==='army'?e.delta:0)&&Math.abs(s.money-before[1]-production-(type==='money'?e.delta:0))<.0001&&s.workers===before[2]&&s.moves===before[3]&&rentTotal(s.past.at(-1))===before[4],'transfer')
+         expect(s.total===before[0]+formation+(type==='army'?e.delta:0)&&Math.abs(s.money-before[1]-production-(type==='money'?e.delta:0))<.0001&&s.workers===before[2]&&s.moves===before[3]&&rentTotal(s.past.at(-1))===before[4],'transfer')
          expect(revenue().rents===rentSum&&revenue().sectors===15*n+1,'asset carry')
        }else{
          if(m===3)expect(stories.size===600&&titles.size===40&&events.size===flightCards.length,'all stories and cards '+[stories.size,titles.size,events.size])
@@ -506,7 +500,7 @@ async function management(p,ctx,url){
  await p.evaluate(()=>{
    mode=0;newLevel=1;fresh();dialog.close();openTab(2)
    if(marks.length!==21||marks.some(([,,,test])=>test(s)))throw Error('Logro prematuro')
-   if(props.length!==18||categories.length!==6)throw Error('Catálogo')
+   if(props.length!==22||categories.length!==8)throw Error('Catálogo')
  })
  for(const width of [320,360,390,768,1200]){
    await p.setViewportSize({width,height:740})
@@ -516,48 +510,48 @@ async function management(p,ctx,url){
  assert.equal(await p.locator('.catalog article').count(),1)
  await p.evaluate(()=>{
    s.money=45500
-   buy(17);rent(0);work(10);train()
-   if(!s.course||s.course.size!==100)throw Error('Curso')
+   buy(18);buy(17);work(10)
+   if(powerTotals().soldiers!==6||s.course)throw Error('Academia')
    home();mode=1;fresh();dialog.close();home()
    clock+=600000;mode=0;resume()
  })
  assert.ok(await p.locator('#activity').evaluate(el=>el.open))
  const result=await p.evaluate(()=>[s.money,s.activity,s.total])
- assert.equal(result[0],45500-1250-800+10*(140+40+165))
- assert.deepEqual(result[1].earned,[])
- assert.equal(result[1].soldiersReady,100)
+ assert.equal(result[0],45500-400-1250+10*(140+40))
+ assert.ok(result[1].earned.includes('graduates'))
+ assert.equal(result[1].soldiersReady,60)
  await p.evaluate(()=>{home();mode=1;resume()})
  assert.deepEqual(await p.evaluate(()=>[s.money,s.activity.soldiersReady,s.activity.rents]),[2200,0,0])
  await p.evaluate(()=>{home();mode=0;resume();collectTroops();collectTroops();home()})
  await p.reload()
  await p.click('#continueWorld')
- assert.deepEqual(await p.evaluate(()=>[s.money,s.total,s.graduated]),[result[0],200,100])
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.total,s.graduated]),[result[0],160,60])
  await p.evaluate(()=>{
-   clock=s.last;leavePage();clock+=600000;wakePage();wakePage()
-   if(!s.activity.earned.includes('finance')||s.money!==50350)throw Error('Ausencia '+s.money)
+   clock=s.last;s.money=49000;save();leavePage();clock+=600000;wakePage();wakePage()
+   if(!s.activity.earned.includes('finance')||s.money!==50800)throw Error('Ausencia '+s.money)
    openTab(2)
    for(let kind=0;kind<props.length;kind++){
      const before=s.money
      s.money+=50000
-     buy(kind);rent(1)
-     preview(1)
+     buy(kind);rent(2)
+     preview(2)
      if(!$('#applyPlan'))throw Error('Sin presupuesto')
      dialog.close()
-     if(estateZone().props[1].level!==1)throw Error('Cancelar')
-     preview(1);$('#applyPlan').click()
-     const p=estateZone().props[1]
-     if(p.level!==3||rentIncome(p)<=rentUnit(kind))throw Error('Máximo')
+     if(estateZone().props[2].level!==1)throw Error('Cancelar')
+     preview(2);$('#applyPlan').click()
+     const p=estateZone().props[2]
+     if(p.level!==3)throw Error('Máximo')
      const spent=p.invested
-     offerSale(1);$('#confirmSale').click()
+     offerSale(2);$('#confirmSale').click()
      if(s.money!==before+50000-spent+Math.floor(.8*spent))throw Error('Venta')
    }
-   buy(0);rent(1);buy(1);rent(2)
-   s.money=180;preview('world');$('#applyPlan').click()
-   if(s.money!==0||estateZone().props[1].level!==2)throw Error('Presupuesto limitado')
+   s.zones[1].owner=1;sel=1;buy(0);rent(0);buy(1);rent(1);buy(3);rent(2)
+   s.money=78;preview('world');$('#applyPlan').click()
+   if(s.money!==0||estateZone().props[2].level!==2)throw Error('Presupuesto limitado')
    preview('world')
    if($('#applyPlan'))throw Error('Sin saldo')
    dialog.close()
-   s.money=10000;preview('world');$('#applyPlan').click()
+   s.money=20000;preview('world');$('#applyPlan').click()
    if(!awards.perfect||!awards.trader||!awards.graduates)throw Error('Logros')
  })
  await p.click('#settings')
@@ -566,8 +560,8 @@ async function management(p,ctx,url){
  await p.locator('#file').setInputFiles({name:'activity.json',mimeType:'application/json',buffer:data})
  await p.locator('#importList input[value="0"]').check()
  await p.click('#confirmImport');await p.click('#continueWorld')
- assert.equal(await p.evaluate(()=>s.graduated),100)
- console.log('18 tipos, ventas, presupuestos, cursos, ausencias independientes y restauración verificados.')
+ assert.ok(await p.evaluate(()=>s.graduated>=120))
+ console.log('22 tipos, ventas, presupuestos, formación automática, ausencias independientes y restauración verificados.')
 }
 
 async function economicJourney(p,ctx,url){
@@ -584,14 +578,16 @@ async function economicJourney(p,ctx,url){
      check(goal.cash>last.cash&&goal.rent>last.rent,'Escala')
      last=goal
      for(let i=0;i<goal.territories;i++)s.zones[i].owner=1
-     earn(3*goal.leases*propertyCost(2)+goal.cash)
-     for(let j=0;j<goal.leases;j++){sel=Math.floor(j/3);buy(2);rent(j%3)}
+     const gens=Math.ceil(goal.leases*24/180)
+     earn(3*(goal.leases*propertyCost(7)+gens*propertyCost(16))+goal.cash)
+     for(let j=0;j<goal.leases;j++){sel=Math.floor(j/3);buy(7);rent(j%3)}
+     for(let j=0;j<gens;j++){const k=goal.leases+j;sel=Math.floor(k/3);buy(16)}
      check(!eligible(),'Requisitos de nivel')
      preview('world');$('#applyPlan').click()
      check(eligible(),'Meta alcanzable')
      if(n===2){
-       chooseEstate(0);estateSector=3;buy(3);rent(0);chooseEstate(-1);sel=4;buy(4)
-       const a=s.past[0].zones[3].props[0],b=s.zones[4].props[0]
+       chooseEstate(0);estateSector=4;buy(3);rent(0);chooseEstate(-1);sel=4;buy(4)
+       const a=s.past[0].zones[4].props[0],b=s.zones[4].props[0]
        const before=s.money
        preview('all');$('#applyPlan').click()
        check(a.level===3&&b.level===3&&before-s.money===a.invested+b.invested-propertyCost(3,odysseyRules[0])-propertyCost(4),'Tarifas locales')
@@ -610,7 +606,7 @@ async function economicJourney(p,ctx,url){
    g.stats.treaties=5;g.stats.joined=1;g.stats.repelled=10;g.stats.sales=10
    g.peak=1000;g.workers=100;g.total=100;g.dual=true;g.outcome='military';g.graduated=100
    g.zones.forEach(z=>z.owner=1)
-   for(const [i,k] of [0,1,2,9,12].entries())g.zones[i].props[0].kind=k
+   for(const [i,k] of [0,1,9,12,20].entries())g.zones[i].props[0].kind=k
    for(const [id,,,test] of marks)check(test(g),id)
  })
  await p.click('#settings')

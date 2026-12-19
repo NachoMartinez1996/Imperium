@@ -8,11 +8,10 @@ function catalog(){
   return '<label class="row">Categoría<select id="category" onchange="category=this.value;draw()">'+
     choices.map(c=>'<option '+(c===category?'selected':'')+'>'+c+'</option>').join('')+'</select></label>'+
     '<div class="catalog">'+order.map(i=>{
-      const [name,,,,group]=props[i],price=propertyCost(i,r),income=rentUnit(i,r)
-      const schedule=[1,2,3].map(level=>fmt(rentIncome({kind:i,level},r))).join(' → ')
-      return '<article><small>'+group+'</small><h3>'+icon(i)+name+'</h3><p>Renta/min · Niveles 1 a 3<br><b>'+schedule+'</b></p>'+
-        '<p>'+(i===academy?'Alquilada, forma 100, 200 o 300 soldados por curso según el nivel.':'Recuperás la compra en '+(price/income).toFixed(1).replace('.',',')+' min de alquiler inicial.')+'</p>'+
-        '<button class="wide" onclick="buy('+i+')">Construir · '+fmt(price)+' monedas</button></article>'
+      const [name,,,,group]=props[i],price=propertyCost(i,r)
+      const schedule=[1,2,3].map(level=>'N'+level+' · '+propertyDescription({kind:i,level})).join('<br>')
+      return '<article><small>'+group+'</small><h3>'+icon(i)+name+'</h3><p>'+schedule+'</p>'+
+        '<button class="wide" onclick="confirmProperty('+i+')">Construir · '+fmt(price)+' monedas</button></article>'
     }).join('')+'</div>'
 }
 function planUpgrades(worlds,budget,only){
@@ -32,7 +31,7 @@ function planUpgrades(worlds,budget,only){
       const r=rules(w),kind=p.kind
       const cost=upgradePrice({level,kind},r)
       full+=cost
-      const extra=rentIncome({kind,level:level+1},r)-rentIncome({kind,level},r)
+      const extra=ImperiumPower.isEconomic(kind)?rentIncome({kind,level:level+1},r)-rentIncome({kind,level},r):0
       offers.push({item,cost,extra,level})
     }
     offers.sort((a,b)=>a.cost-b.cost||b.extra-a.extra)
@@ -53,10 +52,12 @@ function preview(scope){
   if(single&&!target)return
   const plan=planUpgrades(worlds,Math.floor(s.money),target)
   const {spent,steps,changes,full,gain,remaining}=plan
+  const netBefore=worlds.map(w=>powerGrid(w)),netAfter=worlds.map(w=>ImperiumPower.grid(holdings(w).map(b=>{const c=changes.find(x=>x.p===b);return c?{...b,level:c.end}:b}),b=>rentIncome(b,rules(w)),s.autoTraining!==false,stage(w)))
+  const delta=k=>netAfter.reduce((n,x,i)=>n+x[k]-netBefore[i][k],0)
   const title=single?props[target.kind][0]:scope==='all'?'Toda la campaña':planet(world)
   modal('<small>Presupuesto de mejoras</small><h2>'+title+'</h2>'+
     (!full?'<p>Ya alcanzaste el máximo en todos los edificios de esta selección.</p>':
-    pairs([['Saldo disponible',s.money],['Costo para completar todo',full],['Niveles a subir',steps],['Total a pagar',spent],['Saldo restante',s.money-spent],['Aumento de renta por minuto',gain]])+
+    pairs([['Saldo disponible',s.money],['Costo para completar todo',full],['Niveles a subir',steps],['Total a pagar',spent],['Saldo restante',s.money-spent],['Cambio de ingresos por minuto',delta('money')],['Cambio de balance energético',delta('balance')],['Cambio de soldados por minuto',delta('soldiers')]])+
     (single?'':'<p>Primero los alquileres activos. Se mejora un nivel por ronda, empezando por el más barato.</p>')+
     (remaining?'<p>Quedan '+remaining+' inmuebles sin completar. Para llegar al máximo faltan '+fmt(full-Math.floor(s.money))+' monedas.</p>':'')+
     (steps?'<div class="quote">'+changes.map(({w,z,p,index,start,end,cost})=>
@@ -78,36 +79,12 @@ function preview(scope){
 // Un curso ya pagado se conserva al vender la academia o viajar.
 const academyLevel=()=>allHoldings(s).reduce((best,p)=>p.kind===academy&&p.rent?Math.max(best,p.level):best,0)
 function trainingInfo(){
-  const course=s.course
-  if(course){
-    const ms=course.until-Date.now()
-    return '<h3>🎖️ Academia militar</h3>'+(ms>0?'<p>'+soldiers(course.size)+' en formación. Faltan '+duration(ms)+'.</p>':
-      '<button class="wide" onclick="collectTroops()">Incorporar '+soldiers(course.size)+'</button><p>Al incorporarlos se aplica la movilización rival habitual.</p>')
-  }
-  const level=academyLevel()
-  if(!level)return '<p>Alquilá una academia militar para formar soldados con un 20 % de descuento.</p>'
-  if(s.autoTraining)return "<p>La formación automática comenzará cuando haya saldo suficiente.</p>"
-  const size=level*100,price=size*rules().unit*.8
-  return '<h3>🎖️ Academia militar</h3><p>Un curso a la vez. Dura cinco minutos, incluso sin conexión. Incorporá a los egresados cuando quieras.</p>'+
-    '<button class="wide" onclick="train()">Formar '+soldiers(size)+' · '+fmt(price)+' monedas</button>'
+  const power=powerTotals()
+  return '<h3>🎖️ Academia militar</h3><p>'+ (s.autoTraining===false?'Formación automática desactivada.':power.soldiers?'Formación automática: '+fmt(power.soldiers)+' soldados por minuto, sin costo por curso.':'Construí una academia y alimentala con energía para formar soldados.')+'</p>'+
+    (s.course?'<p>Curso pagado antes de la actualización: '+soldiers(s.course.size)+' se incorporarán automáticamente al finalizar.</p>':'')
 }
-function train(){
-  if(!playing||s.end||s.course)return
-  const size=100*academyLevel()
-  const price=size*rules().unit*.8
-  if(!size||s.autoTraining||!spend(price))return
-  s.stats.onTroops+=price
-  s.course={size,until:Date.now()+300000}
-  sync();announce('recruit','Curso iniciado. '+soldiers(size)+' en formación.')
-}
-function collectTroops(){
-  if(!playing||s.end||s.autoTraining||!s.course||Date.now()<s.course.until)return
-  settle()
-  const n=s.course.size
-  delete s.course
-  s.total+=n;s.stats.recruits+=n;s.graduated=(s.graduated||0)+n
-  mobilize();sync();announce('recruit','Se incorporaron '+soldiers(n)+'.')
-}
+function train(){/* No se cobran nuevos cursos. */}
+function collectTroops(){settle();sync()}
 function duration(ms){
   const seconds=Math.ceil(ms/1000)
   return [[86400,'d'],[3600,'h'],[60,'min'],[1,'s']].map(([unit,name],i,a)=>{
@@ -124,9 +101,9 @@ function returnToGame(){
   settle(now)
   unlock(s,false)
   const earned=marks.filter(([id])=>awards[id]&&!before.has(id)).map(([id])=>id)
-  const soldiersReady=s.autoTraining?(s.graduated||0)-previous:s.course&&from<s.course.until&&now>=s.course.until?s.course.size:0
+  const soldiersReady=(s.graduated||0)-previous
   if(elapsed>=1000||soldiersReady||earned.length){
-    s.activity={from,to:now,base:r.base,work:r.work,rents:r.rents,earned,soldiersReady,attack:!!s.invasion}
+    s.activity={from,to:now,base:r.base,work:r.work,rents:r.rents,earned,soldiersReady,attack:!!s.invasion,energy:powerTotals()}
   }
   save()
 }
@@ -138,8 +115,8 @@ function activityView(){
   const coin=x=>amount(x).toLocaleString('es-AR',{maximumFractionDigits:2})
   return '<details class="activity" id="activity"><summary>🕒 Última ausencia · '+duration(ms)+' · +'+coin(a.base+a.work+a.rents)+' monedas</summary>'+
     '<p>'+modes[s.mode]+' · '+new Date(a.to).toLocaleString('es-AR',{hour12:false})+'</p><dl>'+
-    [['Alquileres',a.rents],['Base y territorios',a.base],['Trabajadores',a.work]].map(([title,x])=>'<div><dt>'+title+'</dt><dd>+'+coin(x)+'</dd></div>').join('')+'</dl>'+
-    (a.soldiersReady?'<p>Curso finalizado · '+soldiers(a.soldiersReady)+' egresaron de la academia.</p>':'')+
+    [['Instalaciones productivas',a.rents],['Base y territorios',a.base],['Trabajadores',a.work]].map(([title,x])=>'<div><dt>'+title+'</dt><dd>+'+coin(x)+'</dd></div>').join('')+'</dl>'+
+    (a.soldiersReady?'<p>'+soldiers(a.soldiersReady)+' egresaron de la academia.</p>':'')+(a.energy?'<p>Red al volver: '+a.energy.supply+' ⚡ generadas, '+a.energy.requested+' requeridas; '+a.energy.inactive+' instalaciones sin energía.</p>':'')+
     (names.length?'<p>Logros desbloqueados · '+names.join(' · ')+'</p>':'')+
     (a.attack?'<p>Había una defensa pendiente. La IA esperó tu turno.</p>':'')+
     '<p>Ingresos ya acreditados.</p></details>'
@@ -190,6 +167,6 @@ function toggleTraining(){
   if(!playing||s.end)return
   settle()
   s.autoTraining=!s.autoTraining
-  if(s.autoTraining)automaticCourses(s.last,s.last,rate())
+
   sync()
 }

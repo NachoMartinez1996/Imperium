@@ -264,3 +264,7 @@ dialog .reader{display:block;width:100%;margin-top:8px;color:var(--a)}
  .catalog .buildingIcon{display:block;font-size:22px}
  .catalog article small{font-size:9px}
 }
+
+/* Balance energético, compatible con el tema y pantallas angostas. */
+.powerStatus{display:grid;gap:4px;padding:10px 12px;margin:8px 0;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+.powerStatus b{font-size:14px}.powerStatus span{font-size:13px;color:inherit}

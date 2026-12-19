@@ -58,6 +58,7 @@ function record(g) {
       stars: coop ? completed : 0,
       relay: s.turns,
     }
+    if(!g.o.power)for(const id of ['spark','grid','renewables','academyGrid'])delete values[id]
     // Las primeras versiones guardaban nombres, sin fecha de desbloqueo.
     for (const title of p.awards) {
       const id = entries.find((x) => x[1] === title)?.[0] || { 'Primera promoción': 'graduates' }[title]

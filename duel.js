@@ -388,9 +388,9 @@
       old = JSON.parse(localStorage.getItem(key()))
     } catch {}
     if (!old || !v.world || (Date.now() - old.at < 3000 && v.log[0]?.id === old.last)) return
-    const delta = (k) => fmt(v.p.stats[k] - old.stats[k])
+    const delta = (k) => fmt((v.p.stats[k]||0) - (old.stats[k]||0))
     const updates = v.log.filter((x) => x.id > old.last)
-    report = `<details open><summary>Desde tu última visita • ${duration(Math.max(0, Date.now() - old.at)) || 'recién'}</summary><p>+${delta('income')} monedas • ${delta('formed')} egresados • ${delta('conquests')} conquistas • ${delta('loss')} bajas</p>${feed(updates.slice(0, 6))}${updates.length > 6 ? '<p>Consultá el resto en Informes.</p>' : ''}</details>`
+    report = `<details open><summary>Desde tu última visita • ${duration(Math.max(0, Date.now() - old.at)) || 'recién'}</summary><p>+${delta('income')} monedas • ${delta('formed')} egresados • ${delta('conquests')} conquistas • ${delta('loss')} bajas</p>${v.o.power?'<p>Red actual: '+v.e.supply+' ⚡ generadas, '+v.e.requested+' requeridas.</p>':''}${feed(updates.slice(0, 6))}${updates.length > 6 ? '<p>Consultá el resto en Informes.</p>' : ''}</details>`
   }
   function lobby() {
     const history = screen === 'history'
@@ -446,6 +446,7 @@
             amount('Duración en horas • 0 para jugar sin límite', 'limit', 0, 0, 8760) +
             choice('Victoria', 'goal', wins) +
             '<label><input type="checkbox" name="events" checked> Cartas de la Providencia</label>' +
+            '<label><input type="checkbox" name="fog" checked> Niebla de guerra</label><p>Con niebla no se informa el tamaño de la expedición enemiga antes de responder. Sin niebla ambos ven las tropas y recursos del rival.</p>' +
             '<p>Partida privada mediante Firebase: no necesitás una computadora encendida. Los plazos transcurridos se calculan cuando alguien vuelve a abrir la partida.</p>'),
       join ? 'Ingresar a la partida' : 'Crear y obtener invitación',
     )
@@ -457,7 +458,7 @@
     qr.make()
     return card(
       'Esperando al otro imperio',
-      `<p>${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}.</p><p>El código admite una sola incorporación. Compartilo en privado.</p><div class="mpQR">${qr.createSvgTag(4, 16)}</div>
+      `<p>${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}.</p><p>${v.o.power?'Economía energética. ':''}${v.o.fog===true?'Con niebla de guerra. ':v.o.fog===false?'Sin niebla de guerra. ':''}El código admite una sola incorporación. Compartilo en privado.</p><div class="mpQR">${qr.createSvgTag(4, 16)}</div>
  <strong>${match}</strong><input readonly aria-label="Enlace de invitación" value="${esc(link())}">` +
         row(btn('Copiar código', 'copy'), btn('Compartir enlace', 'share')),
     )
@@ -608,6 +609,7 @@
   }
   function forces(mine) {
     const { p, e } = v
+    const academyCard=v.o.power?card('🎖 Academia militar','<p>'+fmt(e.size)+' soldados por '+(v.o.clock==='turn'?'ronda':'5 minutos')+' con las redes activas. Sin pagos por curso.</p>'+(e.legacySoldiers?'<p>'+fmt(e.legacySoldiers)+' proceden de colonias anteriores.</p>':'')+btn(p.auto?'Pausar formación automática':'Activar formación automática','auto','',!mine)):null
     return (
       card(
         'Movilización',
@@ -627,7 +629,7 @@
           p.policy,
         ) + btn('Guardar defensa', 'policy'),
       ) +
-      card(
+      (academyCard||card(
         '🎖 Academia militar',
         `<p>${p.course ? p.course.size + ' en curso • ' + (v.o.clock === 'turn' ? 'Ronda ' + p.course.due : date(p.course.due)) : e.size ? e.size + ' soldados por ' + fmt(e.fee) + ' monedas.' : 'Construí una academia y alquilala.'} Un curso dura ${v.o.clock === 'turn' ? 'una ronda' : 'cinco minutos'}.</p>` +
           row(
@@ -639,64 +641,45 @@
               !mine,
             ),
           ),
-      )
+      ))
     )
   }
   function estatePanel(mine) {
-    const w = v.world,
-      r = rules(w),
-      z = w.zones[selected]
-    return (
-      choice(
-        'Colonia',
-        'sector',
-        Object.fromEntries(
-          w.zones.flatMap((t, k) =>
-            t.owner === v.i ? [[k, t.name + ' • ' + t.props.length + '/3']] : [],
-          ),
-        ),
-        selected,
-      ) +
-      (z.owner !== v.i
-        ? '<p>Elegí un sector propio.</p>'
-        : z.props
-            .map((b) =>
-              card(
-                props[b.kind][3] + ' ' + props[b.kind][0] + ' • Nivel ' + b.level,
-                '<p>Renta por ciclo • ' +
-                  fmt(rentIncome(b, r)) +
-                  '</p>' +
-                  (b.tenant != null
-                    ? 'Alquiler entre imperios hasta la ronda ' + b.until
-                    : row(
-                        btn(b.rent ? 'Cancelar alquiler' : 'Alquilar', 'rent', b.id, !mine),
-                        btn(
-                          b.level === 3 ? 'Nivel máximo' : 'Mejorar • ' + fmt(upgradePrice(b, r)),
-                          'upgrade',
-                          b.id,
-                          !mine || b.level === 3,
-                        ),
-                        btn('Vender • ' + fmt(Math.floor(b.invested * 0.8)), 'sell', b.id, !mine),
-                      )),
-              ),
-            )
-            .join('') +
-          (z.props.length < 3
-            ? form(
-                'build',
-                choice(
-                  'Nueva propiedad • precio / renta',
-                  'kind',
-                  props.map(
-                    ([label], k) =>
-                      label + ' • ' + fmt(propertyCost(k, r)) + ' / ' + fmt(rentUnit(k, r)),
-                  ),
-                ),
-                'Construir',
-                !mine,
-              )
-            : ''))
-    )
+    const w=v.world,r=rules(w),z=w.zones[selected],P=ImperiumPower
+    const powered=v.o.power
+    const description=b=>powered?P.describe(b,x=>rentIncome(x,r),v.p.n,5):'Renta por ciclo: '+fmt(rentIncome(b,r))
+    const net=powered?P.grid(w.zones.flatMap(t=>t.props).filter(b=>(b.tenant??b.owner)===v.i),b=>rentIncome(b,r),v.p.auto,v.p.n):null
+    const status=b=>!powered?'':b.paused?'Suspendida':net.offline.has(b)?'Sin energía':net.online.has(b)?'Operativa':'Inactiva'
+    return choice('Colonia','sector',Object.fromEntries(w.zones.flatMap((t,k)=>t.owner===v.i?[[k,t.name+' • '+t.props.length+'/3']]:[])),selected)+
+      (z.owner!==v.i?'<p>Elegí un sector propio.</p>':
+        (powered?'<p>⚡ '+v.e.supply+' generadas · '+v.e.requested+' requeridas · '+v.e.inactive+' sin energía.</p>'+btn('Presupuesto de mejoras masivas','bulkPreview','',!mine):'')+
+        z.props.map(b=>card(props[b.kind][3]+' '+props[b.kind][0]+' • Nivel '+b.level,
+          '<p>'+description(b)+(powered?' · '+status(b):'')+'</p>'+
+          (b.tenant!=null?'Alquiler entre imperios hasta la ronda '+b.until:row(
+            ...(!powered||P.isLease(b.kind)?[btn(b.rent?'Cancelar alquiler':'Alquilar','rent',b.id,!mine)]:[]),
+            ...(powered?[btn(b.paused?'Reactivar':'Suspender','powerPause',b.id,!mine),...(!P.isGenerator(b.kind)?[btn('Prioridad: '+['Alta','Normal','Baja'][b.priority??1],'powerPriority',b.id,!mine)]:[])]:[]),
+            btn(b.level===3?'Nivel máximo':'Mejorar • '+fmt(upgradePrice(b,r)),powered?'upgradePreview':'upgrade',b.id,!mine||b.level===3),
+            btn('Vender • '+fmt(Math.floor(b.invested*.8)),'sell',b.id,!mine)
+          )))).join('')+
+        (z.props.length<3?form('build',choice('Nueva propiedad • costo y beneficio','kind',props.slice(0,powered?props.length:18).map(([label],k)=>label+' • '+fmt(propertyCost(k,r))+' · '+description({kind:k,level:1}))),powered?'Revisar construcción':'Construir',!mine):''))
+  }
+  function propertyQuote(type,id){
+    const w=v.world,r=rules(w),P=ImperiumPower,original=w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===v.i)
+    const own=original.map(b=>({...b}))
+    let cost=0,steps=0
+    if(type==='build'){cost=propertyCost(id,r);own.push({kind:id,level:1,rent:P.isLease(id)})}
+    if(type==='upgrade'){const b=own.find(b=>b.id===id);if(!b)return;cost=upgradePrice(b,r);b.level++}
+    if(type==='bulk'){
+      const items=own.filter(b=>b.owner===v.i&&b.tenant==null)
+      for(let round=0;round<2;round++)for(const b of items.filter(b=>b.level<3).sort((x,y)=>upgradePrice(x,r)-upgradePrice(y,r))){
+        const price=upgradePrice(b,r);if(cost+price>v.p.money)continue;cost+=price;b.level++;steps++
+      }
+      if(!steps)return message('No hay mejoras disponibles con tu saldo.')
+    }
+    const before=P.grid(original,b=>rentIncome(b,r),v.p.auto,v.p.n),after=P.grid(own,b=>rentIncome(b,r),v.p.auto,v.p.n)
+    const rev=v.rev
+    modal('<h2>'+(type==='build'?'Construir '+props[id][0]:type==='upgrade'?'Mejorar propiedad':'Mejorar '+steps+' niveles')+'</h2>'+pairs([['Costo',cost],['Saldo restante',v.p.money-cost],['Balance eléctrico actual',before.balance],['Balance proyectado',after.balance],['Producción militar local por ciclo',after.soldiers*5]])+(type==='build'&&P.isLease(id)?'<p>El cálculo supone que activás el alquiler.</p>':'')+(after.offline.size?'<p>⚠ '+after.offline.size+' instalaciones quedarían sin energía.</p>':'')+'<button id="confirmMPPower" class="primary" '+(cost>v.p.money?'disabled':'')+'>Confirmar</button>')
+    $('#confirmMPPower').onclick=()=>{dialog.close();if(v.rev!==rev)return message('La partida cambió. Revisá el presupuesto.');send({type,zone:selected,...(type==='build'?{kind:id}:type==='upgrade'?{id}:{})})}
   }
   const deals = [
     'Dinero',
@@ -769,7 +752,7 @@
       territories: 'Sectores',
       leases: 'Alquileres de nivel 2 o 3',
       top: 'De nivel 3',
-      rent: 'Renta local',
+      rent: 'Ingresos locales',
       cash: 'Reserva',
     }
     const { p, o, world: w } = v,
@@ -828,8 +811,8 @@
           return card(
             (own ? 'Ofensiva' : '⚠ Defensa') + ' • ' + v.world.zones[a.zone].name,
             '<p>' +
-              a.n +
-              ' atacantes • ' +
+              (a.n==null?'Fuerza enemiga desconocida':a.n+' atacantes') +
+              ' • ' +
               (a.due ? 'Vence el ' + date(a.due) : 'Durante el turno del defensor') +
               '</p>' +
               (own
@@ -886,9 +869,10 @@
                 : '<p>Juego libre • Resultado conservado.</p>' + btn('Pedir revancha', 'rematch')),
         )
       : ''
-    return `<small>${wins[o.goal]} • ${clocks[o.clock]} • ${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}</small>
+    return `<small>${wins[o.goal]} • ${clocks[o.clock]} • ${o.fog===true?'Con niebla • ':o.fog===false?'Sin niebla • ':''}${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}</small>
  <div class="mpNames">${identity(p)}${identity(q)}</div>
  <div class="mpStats">${stat('Monedas', fmt(p.money)) + stat('En armas', fmt(p.army)) + stat('Trabajando', fmt(p.work)) + stat('Por ciclo', '+' + fmt(v.e.rate))}</div>
+ ${o.power?'<section class="powerStatus"><b>⚡ '+v.e.supply+' generadas · '+v.e.used+' / '+v.e.requested+' requeridas</b><span>Balance '+(v.e.balance>=0?'+':'')+v.e.balance+' · '+v.e.size+' soldados por ciclo'+(v.e.inactive?' · ⚠ '+v.e.inactive+' instalaciones sin energía':'')+'</span></section>':'<p>Economía clásica · partida anterior a la actualización.</p>'+(!end?btn(v.powerVotes?.[v.i]?'Retirar consentimiento de actualización':'Actualizar economía (requiere acuerdo mutuo)','powerMigrate')+(v.powerVotes?.[1-v.i]?'<p>Tu compañero ya aceptó.</p>':''):'')}
  <p>${esc(w.name)} • ${rules(w).name} • Ronda ${v.round} ${!turns ? '• Ciclos de 5 min' : ''}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
  ${turns && !end ? `<div class="turnCard" role="status"><b>${mine ? 'Tu turno · ' + esc(p.name) : 'Turno de ' + esc(q.name)}</b><br>${v.turnEnd ? 'Vence el ' + date(v.turnEnd) : 'Sin límite por turno'}${mine && v.used ? ' · Acción militar utilizada' : ''}</div>` : ''}
  ${q.army != null ? '<p>Inteligencia • ' + fmt(q.army) + ' soldados, ' + fmt(q.work) + ' trabajadores y ' + fmt(q.money) + ' monedas.</p>' : ''}
@@ -986,11 +970,13 @@
           limit: +d.limit,
           events: !!d.events,
           ai: !!d.ai,
+          fog: !!d.fog,
+          power: true,
         }
       else a.match = d.code.trim().split('#duelo=').pop().toLowerCase()
     }
     if (type === 'attack') Object.assign(a, { zone: selected, n: +d.n, offer: !!d.offer })
-    if (type === 'build') Object.assign(a, { zone: selected, kind: +d.kind })
+    if (type === 'build'){if(v.o.power)return propertyQuote('build',+d.kind);Object.assign(a, { zone: selected, kind: +d.kind })}
     if (type === 'defend') Object.assign(a, { id: +d.id, n: +d.n, recall: +d.recall })
     if (type === 'propose')
       Object.assign(a, {
@@ -1071,6 +1057,18 @@
             n: +query('[name=units]').value,
             recall: type === 'recall',
           })
+        case 'powerMigrate': {
+          const enabled=!v.powerVotes?.[v.i]
+          modal('<h2>'+(enabled?'Actualizar economía':'Retirar consentimiento')+'</h2><p>La economía cambia cuando ambos aceptan desde la versión nueva. Se conservan monedas, tropas, territorios, cursos pagos y propiedades. Los contratos existentes de viviendas y comercios mantienen autonomía eléctrica en su nivel actual; las centrales dejan de alquilarse.</p><button class="primary" id="confirmMigration">Confirmar</button>')
+          $('#confirmMigration').onclick=()=>{dialog.close();send({type,enabled})}
+          return
+        }
+        case 'bulkPreview':
+          return propertyQuote('bulk')
+        case 'upgradePreview':
+          return propertyQuote('upgrade',+value)
+        case 'powerPause':
+        case 'powerPriority':
         case 'sell':
         case 'rent':
         case 'upgrade':

@@ -94,7 +94,10 @@ async function run() {
     await c.selectOption('#duel [name=sigil]', '◆')
     await c.locator('#duel [name=color]').evaluate(el => { el.value = '#b874ec'; el.dispatchEvent(new Event('input',{bubbles:true})) })
     await c.click('#duel form button')
+    await c.waitForSelector('.mpMap')
     const stored = JSON.parse((await db.doc('privateGames/' + link.split('#duelo=')[1]).get()).data().state)
+    assert.equal(stored.o.power,true)
+    assert.equal(stored.o.fog,true)
     assert.equal(stored.players[1].name, 'Sur')
     assert.equal(stored.players[1].sigil, '◆')
     assert.equal(stored.players[1].color, '#b874ec')
@@ -153,11 +156,17 @@ async function run() {
     await c.waitForTimeout(450)
     await c.click('[data-act=recruit]')
     await c.waitForFunction(() => document.querySelectorAll('.mpStats b')[1].textContent === '105')
+    await page(c,2)
+    await c.selectOption('#duel [name=kind]','18')
+    await c.click('[data-form=build] button')
+    await c.click('#confirmMPPower')
+    await c.waitForFunction(()=>document.querySelector('#duel .powerStatus').textContent.includes('8 generadas'))
     await c.reload()
     await c.click('#openDuel')
     await c.click('[data-act=open]')
     await c.waitForSelector('.mpMap')
     assert.equal(await c.locator('.mpStats b').nth(1).textContent(), '105')
+    assert.match(await c.locator('#duel .powerStatus').textContent(),/8 generadas/)
     await c.click('[data-act=exit]')
     await c.evaluate(() => {
       window.clock = Date.now()
@@ -170,16 +179,15 @@ async function run() {
       tab = 2
       draw()
       s.money = 40000
+      buy(18)
       buy(17)
-      rent(0)
-      toggleTraining()
       home()
       clock += 900000
       resume()
     })
     assert.deepEqual(
-      await c.evaluate(() => [s.total, s.graduated, s.course.size, s.activity.soldiersReady]),
-      [400, 300, 100, 300],
+      await c.evaluate(() => [s.total, s.graduated, s.course, s.activity.soldiersReady]),
+      [190,90,undefined,90],
     )
     assert.deepEqual(errors, [])
     console.log(

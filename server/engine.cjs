@@ -1,4 +1,4 @@
-// El motor sólo se ejecuta en el árbitro. El adaptador persiste una copia si la orden termina bien.
+// Motor compartido por árbitro y partidas privadas. Las órdenes se guardan mediante transacciones.
 const { randomInt } = require('node:crypto')
 const {
   rules,
@@ -11,6 +11,7 @@ const {
   rentIncome,
   levelAt,
 } = require('./balance.cjs')
+const P = require('../power.js')
 const H = 3600000,
   STEP = 300000
 class Invalid extends Error {}
@@ -35,6 +36,8 @@ function options(o) {
     solo = kind === 'duel'
   return {
     kind,
+    power: o.power === true,
+    fog: o.fog == null ? null : flag(o.fog),
     mode: solo ? num(o.mode, 0, 2) : 3,
     level: solo ? num(o.level, 0, 3) : 0,
     turnHours: num(o.turnHours ?? 0, 0, 720),
@@ -73,7 +76,7 @@ function player(a) {
 function create(o, a, now) {
   return {
     o: options(o),
-    players: [player(a)],
+    players: [{...player(a), auto:o.power === true}],
     worlds: {},
     at: now,
     state: 'waiting',
@@ -131,6 +134,7 @@ function arrive(g, i) {
 function join(g, a, now) {
   check(g.state === 'waiting', 'La invitación ya se usó.')
   const other = player(a)
+  if(g.o.power)other.auto=true
   check(
     other.name.toLowerCase() !== g.players[0].name.toLowerCase() &&
       other.color.toLowerCase() !== g.players[0].color.toLowerCase(),
@@ -163,6 +167,13 @@ function economy(g, i) {
     r = rules(w),
     zones = owned(w, i),
     buildings = w.zones.flatMap((z) => z.props)
+  if(g.o.power){
+    const net=P.grid(buildings.filter(b=>(b.tenant??b.owner)===i),b=>rentIncome(b,r),p.auto,p.n)
+    const rental=Math.floor(net.money*(active(g,p,'boom')?1.3:1))
+    const base=zones.length*r.sector+rental
+    const rate=Math.floor((r.capital+base+p.legacy+p.work*r.workers)*(active(g,p,'crisis')?.75:1)*(active(g,p,'trade')?1.15:1))
+    return {rate,rental,base,unit:Math.ceil(r.unit*(active(g,p,'tech')?.8:1)),size:(net.soldiers+(p.auto?(p.legacyFormation||0):0))*5,fee:0,...P.summary(net),legacySoldiers:p.auto?(p.legacyFormation||0)*5:0}
+  }
   let rental = 0,
     academy = 0
   for (const b of buildings) {
@@ -183,6 +194,7 @@ function economy(g, i) {
   return { rate, rental, base, academy, unit, size: academy * 100, fee: academy * 80 * unit }
 }
 function train(g, i, auto) {
+  if(g.o.power){if(!auto)check(false,'La academia forma automáticamente, sin cursos pagos.');return}
   const p = g.players[i],
     e = economy(g, i)
   if (auto && (!p.auto || p.course || !e.size || p.money < e.fee)) return
@@ -193,11 +205,18 @@ function train(g, i, auto) {
 }
 function accrue(g, ms) {
   for (const [i, p] of g.players.entries()) {
-    const raw = Math.round(ms * economy(g, i).rate + p.carry)
+    const e=economy(g,i)
+    const raw = Math.round(ms * e.rate + p.carry)
     const gain = Math.floor(raw / STEP)
     p.carry = raw % STEP
     p.money += gain
     p.stats.income += gain
+    if(g.o.power){
+      const f=P.formation(e.size,ms,p.powerCarry||0,STEP)
+      p.powerCarry=f.carry
+      p.army+=f.count
+      p.stats.formed+=f.count
+    }
   }
 }
 function graduate(g) {
@@ -250,9 +269,10 @@ function goals(g, i) {
     t = targets(w)
   const group = coop(g) ? [0, 1] : [i]
   const zones = w.zones.filter((z) => group.includes(z.owner))
+  const online=g.o.power?group.map(j=>P.grid(w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===j),b=>rentIncome(b,rules(w)),g.players[j].auto,g.players[j].n).online):null
   const leased = zones
     .flatMap((z) => z.props)
-    .filter((b) => b.rent && b.level >= 2 && group.includes(b.tenant ?? b.owner))
+    .filter((b) => b.rent && b.level >= 2 && group.includes(b.tenant ?? b.owner) && (!online||online.some(set=>set.has(b))))
   const sum = (fn) => group.reduce((a, k) => a + fn(k), 0)
   const factor = coop(g) ? 1.6 : 1
   return {
@@ -418,7 +438,7 @@ function attack(g, i, a) {
     if (g.o.clock === 'live') resolve(g, battle)
     else {
       g.pending.push(battle)
-      note(g, p.name + ' envió ' + n + ' soldados a ' + z.name + '. Defensa pendiente.', 'attack')
+      note(g, p.name + (g.o.fog===true?' envió una expedición a ':' envió '+n+' soldados a ') + z.name + '. Defensa pendiente.', 'attack')
     }
   } else {
     const allied = coop(g) || g.pacts.Alianza > g.round
@@ -559,7 +579,7 @@ function bargain(g, x, execute) {
       const item = z.props.find((y) => y.id === x.item)
       check(item && item.owner === seller && item.tenant == null, 'Propiedad indisponible.')
       if (x.kind === 'Alquiler') {
-        check(item.rent, 'Primero se debe alquilar a los habitantes.')
+        check(item.rent && (!g.o.power||P.isLease(item.kind)), 'Primero se debe alquilar a los habitantes; las instalaciones especiales no admiten alquiler.')
         if (execute) {
           send()
           item.tenant = 1 - seller
@@ -726,7 +746,16 @@ function ai(g) {
   for (const w of Object.values(g.worlds)) {
     const r = rules(w),
       army = owned(w, 2)
-    for (const z of army) z.d = Math.min(z.d + r.neutral * (coop(g) ? 3 : 2), r.first * 12)
+    if(g.o.power&&army.length){
+      const d=P.developAI(army,w.aiMoney||0,r,k=>propertyCost(k,r),b=>rentIncome(b,r),w.number||1,1+w.level*.35+(coop(g)?.35:0))
+      w.aiMoney=d.money
+      if(d.made){Object.assign(d.made,{id:++g.serial,owner:2});note(g,'Custodia construyó '+props[d.made.kind][0]+' en '+w.name+'.','economy')}
+      if(d.improved)note(g,'Custodia mejoró '+props[d.improved.kind][0]+' en '+w.name+'.','economy')
+      const recruited=Math.min(r.neutral*army.length,Math.floor(w.aiMoney/r.unit))
+      w.aiMoney-=recruited*r.unit
+      const growth=Math.floor((recruited+d.formed)/army.length)
+      for(const z of army)z.d=Math.min(z.d+growth,r.first*12)
+    }else for (const z of army) z.d = Math.min(z.d + r.neutral * (coop(g) ? 3 : 2), r.first * 12)
     if (!army.length || g.round % 3) continue
     const base = army.sort((a, b) => b.d - a.d)[0]
     const options = base.links.filter((k) => {
@@ -860,6 +889,10 @@ function travel(g, i) {
     const q = g.players[j]
     if (economy(g, j).rental > 0) q.rentWorlds = (q.rentWorlds || 0) + 1
     q.legacy += economy(g, j).base
+    if(g.o.power){
+      const net=P.grid(w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===j),b=>rentIncome(b,rules(w)),true,q.n)
+      q.legacyFormation=(q.legacyFormation||0)+net.soldiers
+    }
     for (const z of owned(w, j))
       if (z.cap < 0) {
         z.owner = -1
@@ -880,7 +913,7 @@ function manage(g, i, a) {
   check(z.owner === i, 'Ese sector no es tuyo.')
   let label
   if (a.type === 'build') {
-    const kind = num(a.kind, 0, props.length - 1),
+    const kind = num(a.kind, 0, g.o.power?props.length-1:17),
       price = propertyCost(kind, r)
     check(z.props.length < 3, 'Terrenos completos.')
     pay(p, price)
@@ -899,7 +932,14 @@ function manage(g, i, a) {
       b.invested += cost
       label += ' • Nivel ' + b.level + ' • ' + cost
     }
+    if (a.type === 'powerPause') {
+      check(g.o.power);b.paused=!b.paused;label+=b.paused?' • Suspendida':' • Reactivada'
+    }
+    if (a.type === 'powerPriority') {
+      check(g.o.power&&!P.isGenerator(b.kind));b.priority=((b.priority??1)+1)%3;label+=' • Prioridad '+b.priority
+    }
     if (a.type === 'rent') {
+      check(!g.o.power||P.isLease(b.kind),'Esta instalación no admite alquiler.')
       b.rent = !b.rent
       label += b.rent ? ' • Alquilada' : ' • Alquiler cerrado'
     }
@@ -912,6 +952,19 @@ function manage(g, i, a) {
     }
   }
   note(g, p.name + ' • ' + z.name + ' • ' + label, 'economy')
+}
+function migratePowerMatch(g,i,enabled){
+  check(!g.o.power,'La economía ya fue actualizada.')
+  check(!Object.values(g.worlds).some(w=>w.zones.some(z=>z.props.some(b=>b.tenant!=null&&!P.isLease(b.kind)))),'Esperá a que terminen los alquileres de instalaciones especiales.')
+  g.powerVotes??=[false,false]
+  g.powerVotes[i]=flag(enabled)
+  note(g,g.players[i].name+(enabled?' acepta la nueva economía.':' retiró su consentimiento.'),'economy')
+  if(!g.powerVotes.every(Boolean))return
+  for(const w of Object.values(g.worlds))for(const z of w.zones)for(const b of z.props)P.retrofit(b)
+  for(const p of g.players){p.auto=true;p.powerCarry=0}
+  g.o.power=true
+  delete g.powerVotes
+  note(g,'Ambos imperios actualizaron la economía. Las instalaciones alquiladas conservan autonomía de transición y los cursos pagos siguen vigentes.','economy')
 }
 function command(g, i, a) {
   const p = g.players[i],
@@ -952,6 +1005,9 @@ function command(g, i, a) {
   }
   check(g.state === 'active', 'La partida todavía no está activa.')
   switch (a.type) {
+    case 'powerMigrate':
+      migratePowerMatch(g,i,a.enabled)
+      break
     case 'refresh':
       break
     case 'propose':
@@ -1013,7 +1069,7 @@ function command(g, i, a) {
             price = n * economy(g, i).unit
           pay(p, price)
           p.army += n
-          note(g, p.name + ' reclutó ' + n + ' soldados por ' + price + '.', 'economy')
+          note(g, p.name + (g.o.fog===true?' reclutó nuevas tropas.':' reclutó '+n+' soldados por '+price+'.'), 'economy')
           break
         }
         case 'train':
@@ -1022,6 +1078,24 @@ function command(g, i, a) {
         case 'auto':
           p.auto = flag(a.enabled)
           break
+        case 'bulk': {
+          check(g.o.power)
+          const items=owned(w,i).flatMap(z=>z.props).filter(b=>b.tenant==null)
+          let spent=0,steps=0
+          for(let round=0;round<2;round++){
+            const order=items.filter(b=>b.level<3).sort((x,y)=>upgradePrice(x,r)-upgradePrice(y,r))
+            for(const b of order){
+              const cost=upgradePrice(b,r)
+              if(p.money<cost)continue
+              pay(p,cost);b.level++;b.invested+=cost;spent+=cost;steps++
+            }
+          }
+          check(steps,'Saldo insuficiente o niveles máximos.')
+          note(g,p.name+' mejoró '+steps+' niveles por '+spent+' monedas.','economy')
+          break
+        }
+        case 'powerPause':
+        case 'powerPriority':
         case 'build':
         case 'upgrade':
         case 'rent':
@@ -1048,7 +1122,7 @@ function view(g, i) {
   const p = g.players[i],
     q = g.players[1 - i],
     w = world(g, i)
-  const visible = q && (coop(g) || g.pacts.Alianza > g.round || active(g, p, 'spy'))
+  const visible = q && (g.o.fog===false || coop(g) || g.pacts.Alianza > g.round || active(g, p, 'spy'))
   return {
     i,
     o: g.o,
@@ -1076,10 +1150,11 @@ function view(g, i) {
     offers: g.offers,
     loans: g.loans,
     pacts: g.pacts,
-    pending: g.pending,
+    pending: g.pending.map(a=>g.o.fog===true&&a.from!==i&&!visible?{...a,n:null}:a),
     support: g.support,
     result: g.result,
     votes: g.votes,
+    powerVotes: g.powerVotes,
     rematch: g.rematch,
     log: g.log,
   }

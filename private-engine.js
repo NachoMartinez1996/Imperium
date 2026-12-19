@@ -48,7 +48,11 @@ var ImperiumEngine = (() => {
         ["Astillero", 7200, 1150, "\u{1F680}", "Industria", 220, 400],
         ["Parque e\xF3lico", 950, 225, "\u{1F32C}\uFE0F", "Energ\xEDa", 218, 325],
         ["Central de fusi\xF3n", 4300, 890, "\u26A1", "Energ\xEDa", 225, 350],
-        ["Academia militar", 1250, 165, "\u{1F396}\uFE0F", "Formaci\xF3n", 195, 310]
+        ["Academia militar", 1250, 165, "\u{1F396}\uFE0F", "Formaci\xF3n", 195, 310],
+        ["Planta solar", 400, 0, "\u{1F506}", "Energ\xEDa", 100, 100],
+        ["Central hidroel\xE9ctrica", 2300, 0, "\u{1F30A}", "Energ\xEDa", 100, 100],
+        ["Banco", 1100, 240, "\u{1F3E6}", "Finanzas", 200, 320],
+        ["Centro de investigaci\xF3n", 1400, 0, "\u{1F52C}", "Investigaci\xF3n", 100, 100]
       ];
       var categories = [...new Set(props.map((p) => p[4]))];
       var levels = [
@@ -147,6 +151,102 @@ var ImperiumEngine = (() => {
     }
   });
 
+  // power.js
+  var require_power = __commonJS({
+    "power.js"(exports, module) {
+      (function() {
+        const generators = { 2: 24, 15: 16, 16: 60, 18: 8, 19: 32 };
+        const loads = { 0: 2, 1: 4, 3: 1, 4: 3, 5: 5, 6: 1, 7: 4, 8: 8, 9: 2, 10: 5, 11: 10, 12: 3, 13: 8, 14: 12, 17: 6, 20: 4, 21: 4 };
+        const isGenerator = (k) => Object.hasOwn(generators, k);
+        const isLease = (k) => !isGenerator(k) && ![12, 13, 14, 17, 20, 21].includes(k);
+        const isEconomic = (k) => isLease(k) || [12, 13, 14, 20].includes(k);
+        const output = (b) => (generators[b.kind] || 0) * b.level;
+        const demand = (b) => Math.max(0, (loads[b.kind] || 0) * b.level - (b.legacyPower || 0));
+        const troops = (b, stage = 1) => 6 * b.level * (1 + Math.floor((stage - 1) / 5));
+        const active = (b, auto = true) => !b.paused && (isGenerator(b.kind) || isEconomic(b.kind) && !isLease(b.kind) || b.kind === 21 || (b.kind === 17 ? auto : b.rent));
+        function grid(buildings, income, auto = true, stage = 1) {
+          let supply = 0, requested = 0, used = 0, money = 0, soldiers = 0, research = 0;
+          const online = /* @__PURE__ */ new Set(), offline = /* @__PURE__ */ new Set();
+          for (const b of buildings) if (isGenerator(b.kind) && active(b, auto)) {
+            supply += output(b);
+            online.add(b);
+          }
+          const consumers = buildings.filter((b) => !isGenerator(b.kind) && active(b, auto)).sort((a, b) => (a.priority ?? 1) - (b.priority ?? 1));
+          for (const b of consumers) {
+            const d = demand(b);
+            requested += d;
+            if (used + d > supply) {
+              offline.add(b);
+              continue;
+            }
+            used += d;
+            online.add(b);
+            if (isEconomic(b.kind)) money += income(b);
+            if (b.kind === 17) soldiers += troops(b, stage);
+            if (b.kind === 21) research += b.level;
+          }
+          money = Math.floor(money * (100 + Math.min(20, research * 5)) / 100);
+          return { supply, requested, used, balance: supply - requested, money, soldiers, research, online, offline };
+        }
+        function summary(net) {
+          const { supply, requested, used, balance, money, soldiers, research, offline } = net;
+          return { supply, requested, used, balance, money, soldiers, research, inactive: offline.size };
+        }
+        function describe(b, income, stage = 1, period = 1) {
+          const t = isGenerator(b.kind) ? "Genera " + output(b) + " \u26A1" : b.kind === 17 ? "Forma " + troops(b, stage) * period + " soldados " + (period === 1 ? "por min" : "por ciclo") + " \xB7 Consume " + demand(b) + " \u26A1" : b.kind === 21 ? "Investigaci\xF3n: +" + b.level * 5 + " % de ingresos (m\xE1x. 20 %) \xB7 Consume " + demand(b) + " \u26A1" : (isLease(b.kind) ? "Alquiler" : "Ingresos autom\xE1ticos") + " +" + income(b) + " monedas \xB7 Consume " + demand(b) + " \u26A1";
+          return t;
+        }
+        function retrofit(b) {
+          if (b.rent && isEconomic(b.kind)) b.legacyPower = (loads[b.kind] || 0) * b.level;
+          if (!isLease(b.kind)) b.rent = false;
+        }
+        function formation(rate, elapsed, carry = 0, period = 6e4) {
+          const raw = rate * Math.max(0, elapsed) + carry;
+          const count = Math.floor(raw / period);
+          return { count, carry: raw - count * period };
+        }
+        function developAI(zones, money, rule, cost, income, stage = 1, scale = 1) {
+          const buildings = () => zones.flatMap((z) => z.props);
+          const net = () => grid(buildings(), income, true, stage);
+          const before = net();
+          money += Math.floor((rule.capital + zones.length * rule.sector + before.money) * scale);
+          let made = null, improved = null;
+          const free = zones.find((z) => z.props.length < 3);
+          if (free) {
+            const hasAcademy = buildings().some((b) => b.kind === 17);
+            const kind = before.supply < 6 || before.balance < 0 ? 18 : !hasAcademy ? 17 : before.balance >= 2 && buildings().filter((b) => isEconomic(b.kind)).length < zones.length ? 0 : before.balance >= 6 ? 17 : 18;
+            const price = cost(kind);
+            if (money >= price) {
+              money -= price;
+              made = { kind, level: 1, rent: isLease(kind), invested: price };
+              free.props.push(made);
+            }
+          }
+          if (!made) {
+            const candidates = buildings().filter((b2) => b2.level < 3).sort((a, b2) => {
+              const score = (b3) => before.balance < 6 && isGenerator(b3.kind) ? 0 : b3.kind === 17 && before.balance >= 6 ? 1 : isEconomic(b3.kind) && before.balance >= demand(b3) ? 2 : 3;
+              return score(a) - score(b2) || cost(a.kind) - cost(b2.kind);
+            });
+            const b = candidates[0];
+            if (b) {
+              const price = Math.round(cost(b.kind) * (b.level === 1 ? 0.6 : 1));
+              if (money >= price) {
+                money -= price;
+                b.level++;
+                b.invested += price;
+                improved = b;
+              }
+            }
+          }
+          return { money, improved, formed: Math.floor(before.soldiers * scale * 5), made, net: net() };
+        }
+        const api = { generators, loads, isGenerator, isLease, isEconomic, output, demand, troops, active, grid, summary, describe, retrofit, formation, developAI };
+        if (typeof module === "object") module.exports = api;
+        else window.ImperiumPower = api;
+      })();
+    }
+  });
+
   // server/engine.cjs
   var require_engine = __commonJS({
     "server/engine.cjs"(exports, module) {
@@ -162,6 +262,7 @@ var ImperiumEngine = (() => {
         rentIncome,
         levelAt
       } = require_balance();
+      var P = require_power();
       var H = 36e5;
       var STEP = 3e5;
       var Invalid = class extends Error {
@@ -186,6 +287,8 @@ var ImperiumEngine = (() => {
         const kind = one(o.kind, ["duel", "race", "coop"]), solo = kind === "duel";
         return {
           kind,
+          power: o.power === true,
+          fog: o.fog == null ? null : flag(o.fog),
           mode: solo ? num(o.mode, 0, 2) : 3,
           level: solo ? num(o.level, 0, 3) : 0,
           turnHours: num(o.turnHours ?? 0, 0, 720),
@@ -224,7 +327,7 @@ var ImperiumEngine = (() => {
       function create(o, a, now) {
         return {
           o: options(o),
-          players: [player(a)],
+          players: [{ ...player(a), auto: o.power === true }],
           worlds: {},
           at: now,
           state: "waiting",
@@ -280,6 +383,7 @@ var ImperiumEngine = (() => {
       function join(g, a, now) {
         check(g.state === "waiting", "La invitaci\xF3n ya se us\xF3.");
         const other = player(a);
+        if (g.o.power) other.auto = true;
         check(
           other.name.toLowerCase() !== g.players[0].name.toLowerCase() && other.color.toLowerCase() !== g.players[0].color.toLowerCase(),
           "Eleg\xED otro nombre y color para distinguir los imperios."
@@ -307,6 +411,13 @@ var ImperiumEngine = (() => {
       }
       function economy(g, i) {
         const p = g.players[i], w = world(g, i), r = rules(w), zones = owned(w, i), buildings = w.zones.flatMap((z) => z.props);
+        if (g.o.power) {
+          const net = P.grid(buildings.filter((b) => (b.tenant ?? b.owner) === i), (b) => rentIncome(b, r), p.auto, p.n);
+          const rental2 = Math.floor(net.money * (active(g, p, "boom") ? 1.3 : 1));
+          const base2 = zones.length * r.sector + rental2;
+          const rate2 = Math.floor((r.capital + base2 + p.legacy + p.work * r.workers) * (active(g, p, "crisis") ? 0.75 : 1) * (active(g, p, "trade") ? 1.15 : 1));
+          return { rate: rate2, rental: rental2, base: base2, unit: Math.ceil(r.unit * (active(g, p, "tech") ? 0.8 : 1)), size: (net.soldiers + (p.auto ? p.legacyFormation || 0 : 0)) * 5, fee: 0, ...P.summary(net), legacySoldiers: p.auto ? (p.legacyFormation || 0) * 5 : 0 };
+        }
         let rental = 0, academy = 0;
         for (const b of buildings) {
           const host = b.tenant ?? b.owner;
@@ -324,6 +435,10 @@ var ImperiumEngine = (() => {
         return { rate, rental, base, academy, unit, size: academy * 100, fee: academy * 80 * unit };
       }
       function train(g, i, auto) {
+        if (g.o.power) {
+          if (!auto) check(false, "La academia forma autom\xE1ticamente, sin cursos pagos.");
+          return;
+        }
         const p = g.players[i], e = economy(g, i);
         if (auto && (!p.auto || p.course || !e.size || p.money < e.fee)) return;
         check(!p.course && e.size, "Alquil\xE1 una academia y esper\xE1 a terminar el curso en marcha.");
@@ -333,11 +448,18 @@ var ImperiumEngine = (() => {
       }
       function accrue(g, ms) {
         for (const [i, p] of g.players.entries()) {
-          const raw = Math.round(ms * economy(g, i).rate + p.carry);
+          const e = economy(g, i);
+          const raw = Math.round(ms * e.rate + p.carry);
           const gain = Math.floor(raw / STEP);
           p.carry = raw % STEP;
           p.money += gain;
           p.stats.income += gain;
+          if (g.o.power) {
+            const f = P.formation(e.size, ms, p.powerCarry || 0, STEP);
+            p.powerCarry = f.carry;
+            p.army += f.count;
+            p.stats.formed += f.count;
+          }
         }
       }
       function graduate(g) {
@@ -382,7 +504,8 @@ var ImperiumEngine = (() => {
         const w = world(g, i), p = g.players[i], t = targets(w);
         const group = coop(g) ? [0, 1] : [i];
         const zones = w.zones.filter((z) => group.includes(z.owner));
-        const leased = zones.flatMap((z) => z.props).filter((b) => b.rent && b.level >= 2 && group.includes(b.tenant ?? b.owner));
+        const online = g.o.power ? group.map((j) => P.grid(w.zones.flatMap((z) => z.props).filter((b) => (b.tenant ?? b.owner) === j), (b) => rentIncome(b, rules(w)), g.players[j].auto, g.players[j].n).online) : null;
+        const leased = zones.flatMap((z) => z.props).filter((b) => b.rent && b.level >= 2 && group.includes(b.tenant ?? b.owner) && (!online || online.some((set) => set.has(b))));
         const sum = (fn) => group.reduce((a, k) => a + fn(k), 0);
         const factor = coop(g) ? 1.6 : 1;
         return {
@@ -528,7 +651,7 @@ var ImperiumEngine = (() => {
           if (g.o.clock === "live") resolve(g, battle);
           else {
             g.pending.push(battle);
-            note(g, p.name + " envi\xF3 " + n + " soldados a " + z.name + ". Defensa pendiente.", "attack");
+            note(g, p.name + (g.o.fog === true ? " envi\xF3 una expedici\xF3n a " : " envi\xF3 " + n + " soldados a ") + z.name + ". Defensa pendiente.", "attack");
           }
         } else {
           const allied = coop(g) || g.pacts.Alianza > g.round;
@@ -648,7 +771,7 @@ var ImperiumEngine = (() => {
             const item = z.props.find((y) => y.id === x.item);
             check(item && item.owner === seller && item.tenant == null, "Propiedad indisponible.");
             if (x.kind === "Alquiler") {
-              check(item.rent, "Primero se debe alquilar a los habitantes.");
+              check(item.rent && (!g.o.power || P.isLease(item.kind)), "Primero se debe alquilar a los habitantes; las instalaciones especiales no admiten alquiler.");
               if (execute) {
                 send();
                 item.tenant = 1 - seller;
@@ -787,7 +910,19 @@ var ImperiumEngine = (() => {
       function ai(g) {
         for (const w of Object.values(g.worlds)) {
           const r = rules(w), army = owned(w, 2);
-          for (const z2 of army) z2.d = Math.min(z2.d + r.neutral * (coop(g) ? 3 : 2), r.first * 12);
+          if (g.o.power && army.length) {
+            const d2 = P.developAI(army, w.aiMoney || 0, r, (k) => propertyCost(k, r), (b) => rentIncome(b, r), w.number || 1, 1 + w.level * 0.35 + (coop(g) ? 0.35 : 0));
+            w.aiMoney = d2.money;
+            if (d2.made) {
+              Object.assign(d2.made, { id: ++g.serial, owner: 2 });
+              note(g, "Custodia construy\xF3 " + props[d2.made.kind][0] + " en " + w.name + ".", "economy");
+            }
+            if (d2.improved) note(g, "Custodia mejor\xF3 " + props[d2.improved.kind][0] + " en " + w.name + ".", "economy");
+            const recruited = Math.min(r.neutral * army.length, Math.floor(w.aiMoney / r.unit));
+            w.aiMoney -= recruited * r.unit;
+            const growth = Math.floor((recruited + d2.formed) / army.length);
+            for (const z2 of army) z2.d = Math.min(z2.d + growth, r.first * 12);
+          } else for (const z2 of army) z2.d = Math.min(z2.d + r.neutral * (coop(g) ? 3 : 2), r.first * 12);
           if (!army.length || g.round % 3) continue;
           const base = army.sort((a, b) => b.d - a.d)[0];
           const options2 = base.links.filter((k) => {
@@ -899,6 +1034,10 @@ var ImperiumEngine = (() => {
           const q = g.players[j];
           if (economy(g, j).rental > 0) q.rentWorlds = (q.rentWorlds || 0) + 1;
           q.legacy += economy(g, j).base;
+          if (g.o.power) {
+            const net = P.grid(w.zones.flatMap((z) => z.props).filter((b) => (b.tenant ?? b.owner) === j), (b) => rentIncome(b, rules(w)), true, q.n);
+            q.legacyFormation = (q.legacyFormation || 0) + net.soldiers;
+          }
           for (const z of owned(w, j))
             if (z.cap < 0) {
               z.owner = -1;
@@ -916,7 +1055,7 @@ var ImperiumEngine = (() => {
         check(z.owner === i, "Ese sector no es tuyo.");
         let label;
         if (a.type === "build") {
-          const kind = num(a.kind, 0, props.length - 1), price = propertyCost(kind, r);
+          const kind = num(a.kind, 0, g.o.power ? props.length - 1 : 17), price = propertyCost(kind, r);
           check(z.props.length < 3, "Terrenos completos.");
           pay(p, price);
           z.props.push({ id: ++g.serial, kind, level: 1, rent: false, invested: price, owner: i });
@@ -934,7 +1073,18 @@ var ImperiumEngine = (() => {
             b.invested += cost;
             label += " \u2022 Nivel " + b.level + " \u2022 " + cost;
           }
+          if (a.type === "powerPause") {
+            check(g.o.power);
+            b.paused = !b.paused;
+            label += b.paused ? " \u2022 Suspendida" : " \u2022 Reactivada";
+          }
+          if (a.type === "powerPriority") {
+            check(g.o.power && !P.isGenerator(b.kind));
+            b.priority = ((b.priority ?? 1) + 1) % 3;
+            label += " \u2022 Prioridad " + b.priority;
+          }
           if (a.type === "rent") {
+            check(!g.o.power || P.isLease(b.kind), "Esta instalaci\xF3n no admite alquiler.");
             b.rent = !b.rent;
             label += b.rent ? " \u2022 Alquilada" : " \u2022 Alquiler cerrado";
           }
@@ -947,6 +1097,22 @@ var ImperiumEngine = (() => {
           }
         }
         note(g, p.name + " \u2022 " + z.name + " \u2022 " + label, "economy");
+      }
+      function migratePowerMatch(g, i, enabled) {
+        check(!g.o.power, "La econom\xEDa ya fue actualizada.");
+        check(!Object.values(g.worlds).some((w) => w.zones.some((z) => z.props.some((b) => b.tenant != null && !P.isLease(b.kind)))), "Esper\xE1 a que terminen los alquileres de instalaciones especiales.");
+        g.powerVotes ??= [false, false];
+        g.powerVotes[i] = flag(enabled);
+        note(g, g.players[i].name + (enabled ? " acepta la nueva econom\xEDa." : " retir\xF3 su consentimiento."), "economy");
+        if (!g.powerVotes.every(Boolean)) return;
+        for (const w of Object.values(g.worlds)) for (const z of w.zones) for (const b of z.props) P.retrofit(b);
+        for (const p of g.players) {
+          p.auto = true;
+          p.powerCarry = 0;
+        }
+        g.o.power = true;
+        delete g.powerVotes;
+        note(g, "Ambos imperios actualizaron la econom\xEDa. Las instalaciones alquiladas conservan autonom\xEDa de transici\xF3n y los cursos pagos siguen vigentes.", "economy");
       }
       function command(g, i, a) {
         const p = g.players[i], w = world(g, i), r = rules(w), mine = !turn(g) || g.turn === i;
@@ -984,6 +1150,9 @@ var ImperiumEngine = (() => {
         }
         check(g.state === "active", "La partida todav\xEDa no est\xE1 activa.");
         switch (a.type) {
+          case "powerMigrate":
+            migratePowerMatch(g, i, a.enabled);
+            break;
           case "refresh":
             break;
           case "propose":
@@ -1044,7 +1213,7 @@ var ImperiumEngine = (() => {
                 const n = num(a.n, 1, 1e6), price = n * economy(g, i).unit;
                 pay(p, price);
                 p.army += n;
-                note(g, p.name + " reclut\xF3 " + n + " soldados por " + price + ".", "economy");
+                note(g, p.name + (g.o.fog === true ? " reclut\xF3 nuevas tropas." : " reclut\xF3 " + n + " soldados por " + price + "."), "economy");
                 break;
               }
               case "train":
@@ -1053,6 +1222,28 @@ var ImperiumEngine = (() => {
               case "auto":
                 p.auto = flag(a.enabled);
                 break;
+              case "bulk": {
+                check(g.o.power);
+                const items = owned(w, i).flatMap((z) => z.props).filter((b) => b.tenant == null);
+                let spent = 0, steps = 0;
+                for (let round = 0; round < 2; round++) {
+                  const order = items.filter((b) => b.level < 3).sort((x, y) => upgradePrice(x, r) - upgradePrice(y, r));
+                  for (const b of order) {
+                    const cost = upgradePrice(b, r);
+                    if (p.money < cost) continue;
+                    pay(p, cost);
+                    b.level++;
+                    b.invested += cost;
+                    spent += cost;
+                    steps++;
+                  }
+                }
+                check(steps, "Saldo insuficiente o niveles m\xE1ximos.");
+                note(g, p.name + " mejor\xF3 " + steps + " niveles por " + spent + " monedas.", "economy");
+                break;
+              }
+              case "powerPause":
+              case "powerPriority":
               case "build":
               case "upgrade":
               case "rent":
@@ -1077,7 +1268,7 @@ var ImperiumEngine = (() => {
       }
       function view(g, i) {
         const p = g.players[i], q = g.players[1 - i], w = world(g, i);
-        const visible = q && (coop(g) || g.pacts.Alianza > g.round || active(g, p, "spy"));
+        const visible = q && (g.o.fog === false || coop(g) || g.pacts.Alianza > g.round || active(g, p, "spy"));
         return {
           i,
           o: g.o,
@@ -1105,10 +1296,11 @@ var ImperiumEngine = (() => {
           offers: g.offers,
           loans: g.loans,
           pacts: g.pacts,
-          pending: g.pending,
+          pending: g.pending.map((a) => g.o.fog === true && a.from !== i && !visible ? { ...a, n: null } : a),
           support: g.support,
           result: g.result,
           votes: g.votes,
+          powerVotes: g.powerVotes,
           rematch: g.rematch,
           log: g.log
         };
@@ -1157,9 +1349,17 @@ var ImperiumEngine = (() => {
           graduates: 1,
           builder: 18,
           cadets: 1e3,
-          industry: 1e6
+          industry: 1e6,
+          spark: 1,
+          grid: 60,
+          renewables: 3,
+          academyGrid: 3
         };
         const entries = [
+          ["spark", "Primera chispa", "Constru\xED una instalaci\xF3n generadora de energ\xEDa.", "Energ\xEDa", "Individual y en l\xEDnea"],
+          ["grid", "Red imperial", "Alcanz\xE1 60 unidades de capacidad el\xE9ctrica instalada.", "Energ\xEDa", "Individual y en l\xEDnea", 60],
+          ["renewables", "Energ\xEDa diversificada", "Constru\xED tres tipos de generadores.", "Energ\xEDa", "Individual y en l\xEDnea", 3],
+          ["academyGrid", "Ciudad de cadetes", "Alcanz\xE1 una academia de nivel 3.", "Ej\xE9rcito", "Individual y en l\xEDnea", 3],
           [
             "builder",
             "Ciudad enciclop\xE9dica",
@@ -1310,7 +1510,7 @@ var ImperiumEngine = (() => {
             rent: leases.length,
             tower: Math.max(0, ...buildings.map((b) => b.level)),
             finance: Math.floor(money),
-            variety: new Set(leases.map((b) => groups[b.kind][4])).size,
+            variety: new Set(buildings.map((b) => groups[b.kind][4])).size,
             perfect: Math.max(0, ...zones.map((z) => z.props.filter((b) => b.rent && b.level === 3).length)),
             trader: sales,
             envoy: treaties,
@@ -1318,7 +1518,11 @@ var ImperiumEngine = (() => {
             graduates: trained,
             builder: new Set(buildings.map((b) => b.kind)).size,
             cadets: trained,
-            industry: Math.floor(income)
+            industry: Math.floor(income),
+            spark: Number(buildings.some((b) => [2, 15, 16, 18, 19].includes(b.kind))),
+            grid: buildings.reduce((n, b) => n + ({ 2: 24, 15: 16, 16: 60, 18: 8, 19: 32 }[b.kind] || 0) * b.level, 0),
+            renewables: new Set(buildings.filter((b) => [2, 15, 16, 18, 19].includes(b.kind)).map((b) => b.kind)).size,
+            academyGrid: Math.max(0, ...buildings.filter((b) => b.kind === 17).map((b) => b.level))
           };
         }
         const api = { general, goals, entries, merge, measure, shared };
@@ -1384,6 +1588,7 @@ var ImperiumEngine = (() => {
             stars: coop ? completed : 0,
             relay: s2.turns
           };
+          if (!g.o.power) for (const id of ["spark", "grid", "renewables", "academyGrid"]) delete values[id];
           for (const title of p.awards) {
             const id = entries.find((x) => x[1] === title)?.[0] || { "Primera promoci\xF3n": "graduates" }[title];
             if (id) values[id] = Math.max(values[id] || 0, id === "orbit" ? 2 : 1);

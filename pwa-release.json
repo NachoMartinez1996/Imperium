@@ -1,1 +1,1 @@
-{"version":"2.2.1","notes":"El invitado personaliza nombre, emblema y color al abrir el enlace. Las partidas nuevas usan Firebase sin mostrar el árbitro externo; las antiguas siguen siendo compatibles."}
+{"version":"3.0.0","notes":"Economía energética: centrales, bancos, investigación, academias automáticas, prioridades, mejoras e informes. Niebla de guerra configurable en nuevas partidas; migración de campañas y actualización multijugador por acuerdo."}

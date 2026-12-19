@@ -1,3 +1,12 @@
+# Imperium 3.0.0 · Economía energética y niebla de guerra
+
+- Motor común para la red, formación y desarrollo de Custodia; 22 propiedades, prioridades, suspensión, presupuestos, metas de desarrollo, ingresos y 48 logros. Ver [ECONOMIA.md](ECONOMIA.md).
+- Guardados clásicos individuales: migración al abrir, liquidación previa, autonomía eléctrica limitada al inmueble previo y conservación de cursos pagados. Encuentros existentes: migración por consentimiento mutuo. Sin nuevos servicios ni cambios de reglas.
+- Pruebas del motor: 27 casos (incluyen combinaciones de dificultad, mapa y ritmo; fracciones, niebla, defensa, migración, concurrencia lógica, IA y 40 mundos de ambas Odiseas en línea). Emulador de Firestore: permisos, transacciones, dos órdenes simultáneas, cierre de ronda, sincronización, recuperación y conflicto de campañas. Chromium con SDK conectado al emulador e identidades simuladas: dos pantallas móviles, invitación, QR, turnos, construcción solar y recarga. Prueba de actualización 2.1.0 → 3.0.0 en cuatro campañas, caché y perfil offline.
+- Pendiente: prueba con dos cuentas reales de Google en dispositivos físicos, medir equilibrio de partidas humanas prolongadas, cuotas reales y accesibilidad completa (Lighthouse/W3C no ejecutados). Las simulaciones de 40 mundos usan escenarios preparados y no sustituyen una partida normal de principio a fin.
+
+---
+
 # Imperium 2.2.0 · Duelos de confianza sin árbitro
 
 - Referencia revisada: El Numerito utiliza salas privadas en Realtime Database, UID anónimo, escucha de cambios y lógica en el cliente. Se conserva Firestore en Imperium para evitar una segunda base de datos.

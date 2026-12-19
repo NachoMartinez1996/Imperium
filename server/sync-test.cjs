@@ -58,10 +58,9 @@ module.exports = async function testProfiles({ browser, db, url, sdk, errors }) 
           sel = 0
           tab = 2
           draw()
+          buy(18)
           buy(17)
-          rent(0)
           work(10)
-          train()
         }
         home()
       }
@@ -93,14 +92,14 @@ module.exports = async function testProfiles({ browser, db, url, sdk, errors }) 
     await ready(b)
     assert.deepEqual(
       await b.evaluate(() => [
-        slots[0].course.size,
-        slots[0].zones[0].props[0].rent,
+        slots[0].zones[0].props[0].kind,
+        slots[0].zones[0].props[1].kind,
         slots[0].workers,
         !!awards.finance,
         $('#appearance').value,
         $('#volume').value,
       ]),
-      [100, true, 10, true, 'dark', '45'],
+      [18,17,10,true,'dark','45'],
     )
     await b.evaluate(() => {
       mode = 0

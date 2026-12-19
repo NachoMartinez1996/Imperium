@@ -8,7 +8,7 @@ Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" par
 
 ## Campañas individuales
 
-La academia admite formación automática opcional. Si la activás, paga e incorpora cursos mientras haya saldo. Al desactivarla, el curso en marcha se conserva y se reclama manualmente.
+**Novedad de 3.0.0.** La academia forma soldados automáticamente si tiene energía, sin alquilarla ni pagar cursos. Construí centrales, viviendas, industrias y bancos; gestioná prioridades eléctricas y probá la niebla de guerra al crear un duelo. Consulta [la economía y migración](ECONOMIA.md).
 
 
 - **Tierra** usa costas reales y divisiones militares ficticias.
@@ -49,7 +49,7 @@ Hay 18 cartas de viaje. Una carta modifica el saldo, los soldados en armas o la 
 
 **Económica.** Desde "Objetivos" podés declarar la victoria. En una campaña individual y al principio de Odisea necesitás al menos 8 sectores y 6 propiedades alquiladas de nivel 2 o 3 en el mundo actual. Al mismo tiempo debés alcanzar la renta local y la reserva de monedas indicadas. Primero resolvé cualquier defensa pendiente. En las campañas de un solo mundo se aplican estos valores.
 
-| Nivel | Soldado | Hábitat | Mercado orbital | Torre solar | Renta local por minuto | Reserva de monedas |
+| Nivel | Soldado | Hábitat | Mercado orbital | Torre solar | Ingresos locales por minuto | Reserva de monedas |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Fácil | 7 | 240 | 600 | 1.200 | 800 | 5.000 |
 | Normal | 10 | 300 | 750 | 1.500 | 1.500 | 10.000 |
@@ -58,7 +58,7 @@ Hay 18 cartas de viaje. Una carta modifica el saldo, los soldados en armas o la 
 
 En Odisea los requisitos crecen con los precios, la dificultad y el avance de la expedición. La reserva considera también el mayor ingreso por minuto registrado al llegar a un mundo. Se fija al entrar y tiene un límite para evitar que aumentar la producción haga inalcanzable la victoria. Para partidas anteriores se toma como primer registro el ingreso al retomar. Estas son las metas mínimas.
 
-| Mundo | Sectores | Alquileres mejorados | De ellos al nivel 3 | Renta local por minuto | Reserva mínima |
+| Mundo | Sectores | Alquileres mejorados | De ellos al nivel 3 | Ingresos locales por minuto | Reserva mínima |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 8 | 6 | 0 | 800 | 5.000 |
 | 11 | 9 | 11 | 3 | 4.421 | 231.790 |
@@ -82,11 +82,11 @@ La producción usa el reloj del dispositivo y sigue al cerrar el juego, cambiar 
 
 ## Propiedades y actividad durante la ausencia
 
-Hay 18 inmuebles de vivienda, comercio, turismo, industria, energía y formación. El catálogo muestra la renta de cada nivel y cuánto tarda el primer alquiler en recuperar la inversión. El kiosco recupera rápido el desembolso inicial. El astillero requiere más capital y produce una renta alta en un solo terreno.
+Hay 22 tipos de inmuebles de vivienda, comercio, turismo, industria, energía, formación, finanzas e investigación. El catálogo muestra el costo, ingresos o capacidad de cada nivel y el consumo energético. Las instalaciones productivas necesitan energía.
 
 "Mejorar al máximo posible" calcula cuántos niveles podés pagar. También podés elegir todos los inmuebles de un mundo o de toda la campaña. El presupuesto prioriza los contratos activos y luego los edificios disponibles. En cada grupo recorre los inmuebles un nivel por ronda, del más barato al más caro. Al confirmar se cobra exactamente lo presupuestado, aunque haya entrado más dinero. Las obras son instantáneas.
 
-Alquilá una academia militar y encargá un curso desde "Ejército". La academia alquilada de mayor nivel determina el cupo de 100, 200 o 300 soldados por curso. Pagás un 20 % menos que con reclutamiento inmediato. Cada campaña admite un curso simultáneo de cinco minutos. Un curso pagado sigue vigente aunque vendas el edificio o viajes. Al incorporar a los egresados se calcula la movilización rival.
+Construí una academia militar y una central que la alimente. La academia de nivel 1 forma 6 soldados por minuto; las de nivel 2 y 3, 12 y 18 respectivamente. En Odisea escala con el avance. Podés suspenderla o desactivar la formación desde Ejército. Los cursos previamente pagados se conservan hasta su finalización; el reclutamiento inmediato continúa disponible.
 
 Cada campaña conserva su último resumen de ausencia desde un segundo. Se abre solo a partir de 30 segundos o si hubo logros o egresados. Muestra el tiempo, ingresos por fuente, egresados, logros y defensas pendientes. La acreditación se basa en el reloj local y el último instante liquidado. El resumen es de consulta y leerlo no genera otra acreditación.
 
