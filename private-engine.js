@@ -155,6 +155,7 @@ var ImperiumEngine = (() => {
   var require_power = __commonJS({
     "power.js"(exports, module) {
       (function() {
+        const STARTER_POWER = 4;
         const generators = { 2: 24, 15: 16, 16: 60, 18: 8, 19: 32 };
         const loads = { 0: 2, 1: 4, 3: 1, 4: 3, 5: 5, 6: 1, 7: 4, 8: 8, 9: 2, 10: 5, 11: 10, 12: 3, 13: 8, 14: 12, 17: 6, 20: 4, 21: 4 };
         const isGenerator = (k) => Object.hasOwn(generators, k);
@@ -164,8 +165,8 @@ var ImperiumEngine = (() => {
         const demand = (b) => Math.max(0, (loads[b.kind] || 0) * b.level - (b.legacyPower || 0));
         const troops = (b, stage = 1) => 6 * b.level * (1 + Math.floor((stage - 1) / 5));
         const active = (b, auto = true) => !b.paused && (isGenerator(b.kind) || isEconomic(b.kind) && !isLease(b.kind) || b.kind === 21 || (b.kind === 17 ? auto : b.rent));
-        function grid(buildings, income, auto = true, stage = 1) {
-          let supply = 0, requested = 0, used = 0, money = 0, soldiers = 0, research = 0;
+        function grid(buildings, income, auto = true, stage = 1, starterPower = 0) {
+          let supply = starterPower, requested = 0, used = 0, money = 0, soldiers = 0, research = 0;
           const online = /* @__PURE__ */ new Set(), offline = /* @__PURE__ */ new Set();
           for (const b of buildings) if (isGenerator(b.kind) && active(b, auto)) {
             supply += output(b);
@@ -240,7 +241,7 @@ var ImperiumEngine = (() => {
           }
           return { money, improved, formed: Math.floor(before.soldiers * scale * 5), made, net: net() };
         }
-        const api = { generators, loads, isGenerator, isLease, isEconomic, output, demand, troops, active, grid, summary, describe, retrofit, formation, developAI };
+        const api = { STARTER_POWER, generators, loads, isGenerator, isLease, isEconomic, output, demand, troops, active, grid, summary, describe, retrofit, formation, developAI };
         if (typeof module === "object") module.exports = api;
         else window.ImperiumPower = api;
       })();
@@ -327,6 +328,7 @@ var ImperiumEngine = (() => {
       function create(o, a, now) {
         return {
           o: options(o),
+          ...o.power === true ? { starterPower: P.STARTER_POWER } : {},
           players: [{ ...player(a), auto: o.power === true }],
           worlds: {},
           at: now,
@@ -412,7 +414,7 @@ var ImperiumEngine = (() => {
       function economy(g, i) {
         const p = g.players[i], w = world(g, i), r = rules(w), zones = owned(w, i), buildings = w.zones.flatMap((z) => z.props);
         if (g.o.power) {
-          const net = P.grid(buildings.filter((b) => (b.tenant ?? b.owner) === i), (b) => rentIncome(b, r), p.auto, p.n);
+          const net = P.grid(buildings.filter((b) => (b.tenant ?? b.owner) === i), (b) => rentIncome(b, r), p.auto, p.n, g.starterPower || 0);
           const rental2 = Math.floor(net.money * (active(g, p, "boom") ? 1.3 : 1));
           const base2 = zones.length * r.sector + rental2;
           const rate2 = Math.floor((r.capital + base2 + p.legacy + p.work * r.workers) * (active(g, p, "crisis") ? 0.75 : 1) * (active(g, p, "trade") ? 1.15 : 1));
@@ -504,7 +506,7 @@ var ImperiumEngine = (() => {
         const w = world(g, i), p = g.players[i], t = targets(w);
         const group = coop(g) ? [0, 1] : [i];
         const zones = w.zones.filter((z) => group.includes(z.owner));
-        const online = g.o.power ? group.map((j) => P.grid(w.zones.flatMap((z) => z.props).filter((b) => (b.tenant ?? b.owner) === j), (b) => rentIncome(b, rules(w)), g.players[j].auto, g.players[j].n).online) : null;
+        const online = g.o.power ? group.map((j) => P.grid(w.zones.flatMap((z) => z.props).filter((b) => (b.tenant ?? b.owner) === j), (b) => rentIncome(b, rules(w)), g.players[j].auto, g.players[j].n, g.starterPower || 0).online) : null;
         const leased = zones.flatMap((z) => z.props).filter((b) => b.rent && b.level >= 2 && group.includes(b.tenant ?? b.owner) && (!online || online.some((set) => set.has(b))));
         const sum = (fn) => group.reduce((a, k) => a + fn(k), 0);
         const factor = coop(g) ? 1.6 : 1;
@@ -1035,7 +1037,7 @@ var ImperiumEngine = (() => {
           if (economy(g, j).rental > 0) q.rentWorlds = (q.rentWorlds || 0) + 1;
           q.legacy += economy(g, j).base;
           if (g.o.power) {
-            const net = P.grid(w.zones.flatMap((z) => z.props).filter((b) => (b.tenant ?? b.owner) === j), (b) => rentIncome(b, rules(w)), true, q.n);
+            const net = P.grid(w.zones.flatMap((z) => z.props).filter((b) => (b.tenant ?? b.owner) === j), (b) => rentIncome(b, rules(w)), true, q.n, g.starterPower || 0);
             q.legacyFormation = (q.legacyFormation || 0) + net.soldiers;
           }
           for (const z of owned(w, j))
@@ -1272,6 +1274,7 @@ var ImperiumEngine = (() => {
         return {
           i,
           o: g.o,
+          starterPower: g.starterPower || 0,
           rev: g.rev,
           at: g.at,
           round: g.round,

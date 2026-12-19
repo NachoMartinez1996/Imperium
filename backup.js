@@ -61,7 +61,7 @@
   function checkGame(g,index,old){
     if(g===null)return
     object(g,['mode','level','moves','total','workers','money','peak','last','log','zones','past','worldMoves','stats'],
-      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['journal','revision','prior','arrival','dual','shuttle','activity','course','autoTraining','graduated','entryIncome','power','powerCarry','aiMoney']])
+      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['journal','revision','prior','arrival','dual','shuttle','activity','course','autoTraining','graduated','entryIncome','power','starterPower','powerCarry','aiMoney']])
     valid(g.mode===index&&int(g.level,3)&&int(g.moves)&&int(g.worldMoves)&&int(g.total)&&int(g.workers,g.total))
     valid(number(g.money)&&int(g.last,8640000000000000)&&int(g.peak)&&g.peak>=g.total)
     if('focus'in g)valid(int(g.focus,14))
@@ -80,6 +80,7 @@
       if('journal'in g)valid(Array.isArray(g.journal)&&g.journal.length<=250&&g.journal.every(e=>int(e.at,8640000000000000)&&plain(e.text,700)))
       if('entryIncome'in g)valid(g.mode===3&&int(g.entryIncome))
       if('power'in g)valid(g.power===1)
+      if('starterPower'in g)valid(g.power===1&&g.starterPower===ImperiumPower.STARTER_POWER)
       if('powerCarry'in g)valid(g.power===1&&int(g.powerCarry,59999))
       if('aiMoney'in g)valid(g.power===1&&int(g.aiMoney))
       if('autoTraining'in g)valid(typeof g.autoTraining==='boolean')
@@ -108,8 +109,8 @@
     }
     let moves=g.worldMoves
     for(const [i,w] of g.past.entries()){
-      object(w,['zones','outcome','moves'],old?[]:['number','arrival','dual','power'])
-      if(!old){valid(w.number===i+1&&(!('power'in w)||w.power===1));checkTravel(w,g)}
+      object(w,['zones','outcome','moves'],old?[]:['number','arrival','dual','power','starterPower'])
+      if(!old){valid(w.number===i+1&&(!('power'in w)||w.power===1));valid(w.starterPower===g.starterPower&&(!('starterPower'in w)||w.power===1));checkTravel(w,g)}
       valid(['economic','military'].includes(w.outcome)&&int(w.moves))
       checkMap(w,g,old)
       moves+=w.moves

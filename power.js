@@ -1,6 +1,7 @@
 // Red eléctrica común a campañas y duelos. Capacidad instantánea, no monedas ni energía acumulables.
 ;(function () {
   // Generación, consumo por nivel, soldados/min por nivel. IDs históricos inmutables.
+  const STARTER_POWER = 4
   const generators = {2:24, 15:16, 16:60, 18:8, 19:32}
   const loads = {0:2, 1:4, 3:1, 4:3, 5:5, 6:1, 7:4, 8:8, 9:2, 10:5, 11:10, 12:3, 13:8, 14:12, 17:6, 20:4, 21:4}
   const isGenerator = k => Object.hasOwn(generators,k)
@@ -10,8 +11,8 @@
   const demand = b => Math.max(0,(loads[b.kind]||0)*b.level-(b.legacyPower||0))
   const troops = (b, stage=1) => 6*b.level*(1+Math.floor((stage-1)/5))
   const active = (b, auto=true) => !b.paused && (isGenerator(b.kind)||isEconomic(b.kind)&&!isLease(b.kind)||b.kind===21||(b.kind===17?auto:b.rent))
-  function grid(buildings, income, auto=true, stage=1) {
-    let supply=0, requested=0, used=0, money=0, soldiers=0, research=0
+  function grid(buildings, income, auto=true, stage=1, starterPower=0) {
+    let supply=starterPower, requested=0, used=0, money=0, soldiers=0, research=0
     const online=new Set(), offline=new Set()
     for(const b of buildings) if(isGenerator(b.kind)&&active(b,auto)){supply+=output(b);online.add(b)}
     // Menor prioridad numérica primero; luego orden estable del mapa y terreno.
@@ -79,7 +80,7 @@
     }
     return {money,improved,formed:Math.floor(before.soldiers*scale*5),made,net:net()}
   }
-  const api={generators,loads,isGenerator,isLease,isEconomic,output,demand,troops,active,grid,summary,describe,retrofit,formation,developAI}
+  const api={STARTER_POWER,generators,loads,isGenerator,isLease,isEconomic,output,demand,troops,active,grid,summary,describe,retrofit,formation,developAI}
   if(typeof module==='object')module.exports=api
   else window.ImperiumPower=api
 })()

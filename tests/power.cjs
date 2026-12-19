@@ -20,8 +20,8 @@ test('capacidad, pausa, prioridad y déficit sin deuda',()=>{
 test('36 combinaciones iniciales, recuperación y academia automática por modalidad',()=>{
  for(let level=0;level<4;level++)for(const clock of ['turn','live','delay'])for(let mode=0;mode<3;mode++){
   const g=game(clock,{level,mode}),p=g.players[0]
-  assert.equal(p.money,800);assert.equal(p.army,100);assert.deepEqual(E.economy(g,0),E.economy(g,1))
-  buy(g,18);assert.equal(E.economy(g,0).supply,8);assert.ok(p.money>=0)
+  assert.equal(p.money,800);assert.equal(p.army,100);assert.equal(E.economy(g,0).supply,4);assert.deepEqual(E.economy(g,0),E.economy(g,1))
+  buy(g,18);assert.equal(E.economy(g,0).supply,12);assert.ok(p.money>=0)
   if(clock==='turn')for(let n=0;n<20;n++)round(g)
   else E.advance(g,20*E.STEP)
   assert.ok(p.money>=B.propertyCost(17,B.rules(g.worlds[1])))
@@ -37,6 +37,21 @@ test('36 combinaciones iniciales, recuperación y academia automática por modal
   assert.equal(p.army,before)
   act(g,0,'powerPause',{zone:0,id});assert.equal(E.economy(g,0).size,30)
   assert.throws(()=>act(g,0,'rent',{zone:0,id:g.worlds[1].zones[0].props[1].id}),E.Invalid)
+ }
+})
+test('capacidad inicial básica, igualdad y compatibilidad de partidas previas',()=>{
+ const home={kind:0,level:1,rent:true}, academy={kind:17,level:1}
+ assert.equal(P.grid([home,academy],()=>100,true,1,P.STARTER_POWER).money,100)
+ assert.equal(P.grid([home,academy],()=>100,true,1,P.STARTER_POWER).soldiers,0)
+ for(const clock of ['turn','live','delay']){
+  const g=game(clock);delete g.starterPower
+  const before=structuredClone(g)
+  assert.equal(E.economy(g,0).supply,0);assert.equal(E.economy(g,1).supply,0)
+  assert.deepEqual(g,before)
+  const waiting=E.create(g.o,A,0);delete waiting.starterPower;E.join(waiting,D,0)
+  assert.equal(E.economy(waiting,0).supply,0);assert.deepEqual(E.economy(waiting,0),E.economy(waiting,1))
+  const fresh=E.create(g.o,A,0);E.join(fresh,D,0)
+  assert.equal(E.view(fresh,0).starterPower,4);assert.equal(E.view(fresh,1).starterPower,4)
  }
 })
 test('tiempo real fraccionado, demora, resolución única y niebla opcional',()=>{
@@ -76,8 +91,8 @@ test('mejoras masivas, venta y transferencia de generación sin doble producció
  const g=game();g.players[0].money=10000
  buy(g,18);buy(g,17);buy(g,20)
  act(g,0,'bulk');assert.ok(g.worlds[1].zones[0].props.every(b=>b.level===3))
- const e=E.economy(g,0);assert.equal(e.supply,24);assert.equal(e.requested,30);assert.equal(e.inactive,1)
- act(g,0,'powerPriority',{zone:0,id:g.worlds[1].zones[0].props[2].id});assert.ok(E.economy(g,0).used<=24)
+ const e=E.economy(g,0);assert.equal(e.supply,28);assert.equal(e.requested,30);assert.equal(e.inactive,1)
+ act(g,0,'powerPriority',{zone:0,id:g.worlds[1].zones[0].props[2].id});assert.ok(E.economy(g,0).used<=28)
  act(g,0,'sell',{zone:0,id:g.worlds[1].zones[0].props[0].id});assert.equal(E.economy(g,0).size,0)
 })
 test('IA construye y forma con presupuesto; simulación de estilos y dificultades',()=>{
@@ -95,6 +110,7 @@ test('Odiseas nuevas conservan producción de academias al avanzar, 39 viajes po
   const g=game('live',{kind})
   for(let n=1;n<=40;n++){
    const w=g.worlds[n],p=g.players[0]
+   assert.equal(E.economy(g,0).supply,4)
    p.money=1e9;buy(g,18);buy(g,17)
    assert.equal(E.economy(g,0).size,((p.legacyFormation||0)+P.troops({kind:17,level:1},n))*5)
    for(const z of w.zones)if(z.cap!==1)z.owner=0

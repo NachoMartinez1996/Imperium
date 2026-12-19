@@ -76,7 +76,7 @@ function rentTotal(g){
   return total
 }
 function powerGrid(w,auto=s?.autoTraining!==false){
-  return ImperiumPower.grid(holdings(w),b=>rentIncome(b,rules(w)),auto,stage(w))
+  return ImperiumPower.grid(holdings(w),b=>rentIncome(b,rules(w)),auto,stage(w),w.starterPower||0)
 }
 function powerTotals(g=s){
   const nets=[g,...g.past].map(w=>powerGrid(w,g.autoTraining!==false))
@@ -203,7 +203,7 @@ function makeWorld(game){
 }
 function fresh(){
   if(playing)return
-  s={revision:2,power:1,powerCarry:0,autoTraining:true,mode,level:mode===3?0:newLevel,past:[],peak:200,money:800,total:100,workers:0,last:Date.now(),log:[],moves:0,worldMoves:0,stats:emptyStats()}
+  s={revision:2,power:1,starterPower:ImperiumPower.STARTER_POWER,powerCarry:0,autoTraining:true,mode,level:mode===3?0:newLevel,past:[],peak:200,money:800,total:100,workers:0,last:Date.now(),log:[],moves:0,worldMoves:0,stats:emptyStats()}
   s.zones=makeWorld(s)
   sel=1
   log('Base establecida en '+s.zones[0].name+'. Cien soldados a tus órdenes.')
@@ -265,6 +265,7 @@ function nextWorld(){
   dialog.close()
   settle()
   const old={number:stage(s),zones:s.zones,outcome:s.outcome,moves:s.worldMoves,power:1}
+  if(s.starterPower)old.starterPower=s.starterPower
   if(s.arrival)old.arrival=s.arrival
   if(s.dual)old.dual=true
   s.past.push(old)

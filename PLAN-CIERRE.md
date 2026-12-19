@@ -1,3 +1,11 @@
+# Imperium 3.0.2 · Energía de arranque
+
+- Cuatro unidades de capacidad básica en campañas nuevas, por imperio y mundo; igualdad entre jugadores, incluso en invitaciones abiertas. El marcador de creación se conserva en guardados, copias, sincronización y viajes. Sin otorgar energía retroactiva ni cambiar la economía de la IA.
+- Las viviendas y bancos pueden comenzar a funcionar sin central; la academia y las instalaciones de mayor carga requieren ampliar la red. No cambia la configuración de Firebase.
+- Validación: 28 pruebas del motor; 36 combinaciones iniciales de duelos y 40 mundos por variante de Odisea; Chromium verificó 12 campañas individuales, Odisea de 40 mundos, copias, actualización desde 2.1, reapertura offline y reparación de caché. Firestore emulado: integración, partidas privadas, dos pantallas móviles, concurrencia y sincronización de campañas. Pendiente: comprobar en dos dispositivos físicos con cuentas reales.
+
+---
+
 # Imperium 3.0.1 · Previsión de combate
 
 - Se refrescan los efectivos y probabilidades durante la negociación cuando llegan refuerzos de la academia, sin descartar el diálogo por un cambio legítimo de tropas.

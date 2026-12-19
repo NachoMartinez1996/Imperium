@@ -350,7 +350,7 @@ function chooseEstate(index){
   estateIndex=index;estateSector=0;draw()
 }
 function powerStatus(n){
-  return '<section class="powerStatus" aria-label="Balance energético"><b>⚡ '+fmt(n.supply)+' generadas · '+fmt(n.used)+' / '+fmt(n.requested)+' requeridas</b><span>Balance '+(n.balance>=0?'+':'')+fmt(n.balance)+' · '+fmt(n.soldiers)+' soldados/min'+(n.inactive?' · ⚠ '+n.inactive+' instalaciones sin energía':'')+'</span></section>'
+  return '<section class="powerStatus" aria-label="Balance energético"><b>⚡ '+fmt(n.supply)+' disponibles · '+fmt(n.used)+' / '+fmt(n.requested)+' requeridas</b><span>Balance '+(n.balance>=0?'+':'')+fmt(n.balance)+' · '+fmt(n.soldiers)+' soldados/min'+(n.inactive?' · ⚠ '+n.inactive+' instalaciones sin energía':'')+'</span></section>'
 }
 function propertyDescription(p,w=estateWorld()){
   return ImperiumPower.describe(p,b=>rentIncome(b,rules(w)),stage(w))
@@ -380,7 +380,7 @@ function confirmProperty(i,improve=false){
   if(z.owner!==1||(improve?!original||original.level>=3:z.props.length>=3))return
   const b=improve?{...original,level:original.level+1}:{kind:i,level:1,rent:ImperiumPower.isLease(i)}
   const cost=improve?upgradePrice(original,rules(w)):propertyCost(i,rules(w))
-  const before=powerGrid(w),after=ImperiumPower.grid(improve?holdings(w).map(x=>x===original?b:x):[...holdings(w),b],x=>rentIncome(x,rules(w)),s.autoTraining!==false,stage(w))
+  const before=powerGrid(w),after=ImperiumPower.grid(improve?holdings(w).map(x=>x===original?b:x):[...holdings(w),b],x=>rentIncome(x,rules(w)),s.autoTraining!==false,stage(w),w.starterPower||0)
   modal('<h2>'+(improve?'Mejorar ':'Construir ')+props[b.kind][0]+'</h2><p>'+propertyDescription(b,w)+'</p>'+pairs([['Costo',cost],['Saldo restante',s.money-cost],['Balance eléctrico actual',before.balance],['Balance si funciona',after.balance]])+
     (after.inactive>0?'<p>⚠ Algunas instalaciones pueden quedar sin energía.</p>':'')+'<button class="primary" id="confirmProperty">Confirmar</button>')
   $('#confirmProperty').onclick=()=>{if(estateWorld()!==w||estateZone()!==z||(improve&&z.props[i]!==original))return;dialog.close();if(improve)upgrade(i);else buy(i)}

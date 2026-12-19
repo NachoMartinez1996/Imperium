@@ -52,7 +52,7 @@ function preview(scope){
   if(single&&!target)return
   const plan=planUpgrades(worlds,Math.floor(s.money),target)
   const {spent,steps,changes,full,gain,remaining}=plan
-  const netBefore=worlds.map(w=>powerGrid(w)),netAfter=worlds.map(w=>ImperiumPower.grid(holdings(w).map(b=>{const c=changes.find(x=>x.p===b);return c?{...b,level:c.end}:b}),b=>rentIncome(b,rules(w)),s.autoTraining!==false,stage(w)))
+  const netBefore=worlds.map(w=>powerGrid(w)),netAfter=worlds.map(w=>ImperiumPower.grid(holdings(w).map(b=>{const c=changes.find(x=>x.p===b);return c?{...b,level:c.end}:b}),b=>rentIncome(b,rules(w)),s.autoTraining!==false,stage(w),w.starterPower||0))
   const delta=k=>netAfter.reduce((n,x,i)=>n+x[k]-netBefore[i][k],0)
   const title=single?props[target.kind][0]:scope==='all'?'Toda la campaña':planet(world)
   modal('<small>Presupuesto de mejoras</small><h2>'+title+'</h2>'+

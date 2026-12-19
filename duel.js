@@ -390,7 +390,7 @@
     if (!old || !v.world || (Date.now() - old.at < 3000 && v.log[0]?.id === old.last)) return
     const delta = (k) => fmt((v.p.stats[k]||0) - (old.stats[k]||0))
     const updates = v.log.filter((x) => x.id > old.last)
-    report = `<details open><summary>Desde tu última visita • ${duration(Math.max(0, Date.now() - old.at)) || 'recién'}</summary><p>+${delta('income')} monedas • ${delta('formed')} egresados • ${delta('conquests')} conquistas • ${delta('loss')} bajas</p>${v.o.power?'<p>Red actual: '+v.e.supply+' ⚡ generadas, '+v.e.requested+' requeridas.</p>':''}${feed(updates.slice(0, 6))}${updates.length > 6 ? '<p>Consultá el resto en Informes.</p>' : ''}</details>`
+    report = `<details open><summary>Desde tu última visita • ${duration(Math.max(0, Date.now() - old.at)) || 'recién'}</summary><p>+${delta('income')} monedas • ${delta('formed')} egresados • ${delta('conquests')} conquistas • ${delta('loss')} bajas</p>${v.o.power?'<p>Red actual: '+v.e.supply+' ⚡ disponibles, '+v.e.requested+' requeridas.</p>':''}${feed(updates.slice(0, 6))}${updates.length > 6 ? '<p>Consultá el resto en Informes.</p>' : ''}</details>`
   }
   function lobby() {
     const history = screen === 'history'
@@ -648,11 +648,11 @@
     const w=v.world,r=rules(w),z=w.zones[selected],P=ImperiumPower
     const powered=v.o.power
     const description=b=>powered?P.describe(b,x=>rentIncome(x,r),v.p.n,5):'Renta por ciclo: '+fmt(rentIncome(b,r))
-    const net=powered?P.grid(w.zones.flatMap(t=>t.props).filter(b=>(b.tenant??b.owner)===v.i),b=>rentIncome(b,r),v.p.auto,v.p.n):null
+    const net=powered?P.grid(w.zones.flatMap(t=>t.props).filter(b=>(b.tenant??b.owner)===v.i),b=>rentIncome(b,r),v.p.auto,v.p.n,v.starterPower||0):null
     const status=b=>!powered?'':b.paused?'Suspendida':net.offline.has(b)?'Sin energía':net.online.has(b)?'Operativa':'Inactiva'
     return choice('Colonia','sector',Object.fromEntries(w.zones.flatMap((t,k)=>t.owner===v.i?[[k,t.name+' • '+t.props.length+'/3']]:[])),selected)+
       (z.owner!==v.i?'<p>Elegí un sector propio.</p>':
-        (powered?'<p>⚡ '+v.e.supply+' generadas · '+v.e.requested+' requeridas · '+v.e.inactive+' sin energía.</p>'+btn('Presupuesto de mejoras masivas','bulkPreview','',!mine):'')+
+        (powered?'<p>⚡ '+v.e.supply+' disponibles · '+v.e.requested+' requeridas · '+v.e.inactive+' sin energía.</p>'+btn('Presupuesto de mejoras masivas','bulkPreview','',!mine):'')+
         z.props.map(b=>card(props[b.kind][3]+' '+props[b.kind][0]+' • Nivel '+b.level,
           '<p>'+description(b)+(powered?' · '+status(b):'')+'</p>'+
           (b.tenant!=null?'Alquiler entre imperios hasta la ronda '+b.until:row(
@@ -676,7 +676,7 @@
       }
       if(!steps)return message('No hay mejoras disponibles con tu saldo.')
     }
-    const before=P.grid(original,b=>rentIncome(b,r),v.p.auto,v.p.n),after=P.grid(own,b=>rentIncome(b,r),v.p.auto,v.p.n)
+    const before=P.grid(original,b=>rentIncome(b,r),v.p.auto,v.p.n,v.starterPower||0),after=P.grid(own,b=>rentIncome(b,r),v.p.auto,v.p.n,v.starterPower||0)
     const rev=v.rev
     modal('<h2>'+(type==='build'?'Construir '+props[id][0]:type==='upgrade'?'Mejorar propiedad':'Mejorar '+steps+' niveles')+'</h2>'+pairs([['Costo',cost],['Saldo restante',v.p.money-cost],['Balance eléctrico actual',before.balance],['Balance proyectado',after.balance],['Producción militar local por ciclo',after.soldiers*5]])+(type==='build'&&P.isLease(id)?'<p>El cálculo supone que activás el alquiler.</p>':'')+(after.offline.size?'<p>⚠ '+after.offline.size+' instalaciones quedarían sin energía.</p>':'')+'<button id="confirmMPPower" class="primary" '+(cost>v.p.money?'disabled':'')+'>Confirmar</button>')
     $('#confirmMPPower').onclick=()=>{dialog.close();if(v.rev!==rev)return message('La partida cambió. Revisá el presupuesto.');send({type,zone:selected,...(type==='build'?{kind:id}:type==='upgrade'?{id}:{})})}
@@ -872,7 +872,7 @@
     return `<small>${wins[o.goal]} • ${clocks[o.clock]} • ${o.fog===true?'Con niebla • ':o.fog===false?'Sin niebla • ':''}${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}</small>
  <div class="mpNames">${identity(p)}${identity(q)}</div>
  <div class="mpStats">${stat('Monedas', fmt(p.money)) + stat('En armas', fmt(p.army)) + stat('Trabajando', fmt(p.work)) + stat('Por ciclo', '+' + fmt(v.e.rate))}</div>
- ${o.power?'<section class="powerStatus"><b>⚡ '+v.e.supply+' generadas · '+v.e.used+' / '+v.e.requested+' requeridas</b><span>Balance '+(v.e.balance>=0?'+':'')+v.e.balance+' · '+v.e.size+' soldados por ciclo'+(v.e.inactive?' · ⚠ '+v.e.inactive+' instalaciones sin energía':'')+'</span></section>':'<p>Economía clásica · partida anterior a la actualización.</p>'+(!end?btn(v.powerVotes?.[v.i]?'Retirar consentimiento de actualización':'Actualizar economía (requiere acuerdo mutuo)','powerMigrate')+(v.powerVotes?.[1-v.i]?'<p>Tu compañero ya aceptó.</p>':''):'')}
+ ${o.power?'<section class="powerStatus"><b>⚡ '+v.e.supply+' disponibles · '+v.e.used+' / '+v.e.requested+' requeridas</b><span>Balance '+(v.e.balance>=0?'+':'')+v.e.balance+' · '+v.e.size+' soldados por ciclo'+(v.e.inactive?' · ⚠ '+v.e.inactive+' instalaciones sin energía':'')+'</span></section>':'<p>Economía clásica · partida anterior a la actualización.</p>'+(!end?btn(v.powerVotes?.[v.i]?'Retirar consentimiento de actualización':'Actualizar economía (requiere acuerdo mutuo)','powerMigrate')+(v.powerVotes?.[1-v.i]?'<p>Tu compañero ya aceptó.</p>':''):'')}
  <p>${esc(w.name)} • ${rules(w).name} • Ronda ${v.round} ${!turns ? '• Ciclos de 5 min' : ''}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
  ${turns && !end ? `<div class="turnCard" role="status"><b>${mine ? 'Tu turno · ' + esc(p.name) : 'Turno de ' + esc(q.name)}</b><br>${v.turnEnd ? 'Vence el ' + date(v.turnEnd) : 'Sin límite por turno'}${mine && v.used ? ' · Acción militar utilizada' : ''}</div>` : ''}
  ${q.army != null ? '<p>Inteligencia • ' + fmt(q.army) + ' soldados, ' + fmt(q.work) + ' trabajadores y ' + fmt(q.money) + ' monedas.</p>' : ''}

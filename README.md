@@ -8,6 +8,8 @@ Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" par
 
 ## Campañas individuales
 
+**Novedad de 3.0.2.** Las nuevas campañas comienzan con 4 unidades de capacidad eléctrica básica por imperio y mundo; las existentes se conservan.
+
 **Novedad de 3.0.0.** La academia forma soldados automáticamente si tiene energía, sin alquilarla ni pagar cursos. Construí centrales, viviendas, industrias y bancos; gestioná prioridades eléctricas y probá la niebla de guerra al crear un duelo. Consulta [la economía y migración](ECONOMIA.md).
 
 

@@ -76,6 +76,7 @@ function player(a) {
 function create(o, a, now) {
   return {
     o: options(o),
+    ...(o.power===true ? {starterPower:P.STARTER_POWER} : {}),
     players: [{...player(a), auto:o.power === true}],
     worlds: {},
     at: now,
@@ -168,7 +169,7 @@ function economy(g, i) {
     zones = owned(w, i),
     buildings = w.zones.flatMap((z) => z.props)
   if(g.o.power){
-    const net=P.grid(buildings.filter(b=>(b.tenant??b.owner)===i),b=>rentIncome(b,r),p.auto,p.n)
+    const net=P.grid(buildings.filter(b=>(b.tenant??b.owner)===i),b=>rentIncome(b,r),p.auto,p.n,g.starterPower||0)
     const rental=Math.floor(net.money*(active(g,p,'boom')?1.3:1))
     const base=zones.length*r.sector+rental
     const rate=Math.floor((r.capital+base+p.legacy+p.work*r.workers)*(active(g,p,'crisis')?.75:1)*(active(g,p,'trade')?1.15:1))
@@ -269,7 +270,7 @@ function goals(g, i) {
     t = targets(w)
   const group = coop(g) ? [0, 1] : [i]
   const zones = w.zones.filter((z) => group.includes(z.owner))
-  const online=g.o.power?group.map(j=>P.grid(w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===j),b=>rentIncome(b,rules(w)),g.players[j].auto,g.players[j].n).online):null
+  const online=g.o.power?group.map(j=>P.grid(w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===j),b=>rentIncome(b,rules(w)),g.players[j].auto,g.players[j].n,g.starterPower||0).online):null
   const leased = zones
     .flatMap((z) => z.props)
     .filter((b) => b.rent && b.level >= 2 && group.includes(b.tenant ?? b.owner) && (!online||online.some(set=>set.has(b))))
@@ -890,7 +891,7 @@ function travel(g, i) {
     if (economy(g, j).rental > 0) q.rentWorlds = (q.rentWorlds || 0) + 1
     q.legacy += economy(g, j).base
     if(g.o.power){
-      const net=P.grid(w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===j),b=>rentIncome(b,rules(w)),true,q.n)
+      const net=P.grid(w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===j),b=>rentIncome(b,rules(w)),true,q.n,g.starterPower||0)
       q.legacyFormation=(q.legacyFormation||0)+net.soldiers
     }
     for (const z of owned(w, j))
@@ -1126,6 +1127,7 @@ function view(g, i) {
   return {
     i,
     o: g.o,
+    starterPower:g.starterPower||0,
     rev: g.rev,
     at: g.at,
     round: g.round,

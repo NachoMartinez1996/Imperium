@@ -298,6 +298,7 @@ async function campaigns(p,ctx,url){
      }
      for(let n=1;n<=max;n++){
        expect(stage(s)===n&&rules().base>prev&&planet(s),'scaling')
+       expect(s.starterPower===4&&powerGrid(s).supply===4&&s.past.every(w=>w.starterPower===4),'starter power per world')
        expect(geography(s)===(m===3?Math.min(n-1,2):m),'map')
        prev=rules().base
        if(n===1){buySoldiers(2000);work(13)}
