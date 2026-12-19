@@ -1,3 +1,26 @@
+# Imperium 1.6.0 · Seguimiento del 19 de diciembre de 2026
+
+## Cambios y compatibilidad
+
+- Se preservan los identificadores, las rentas y las inversiones de los tres inmuebles originales. El catálogo se amplía a 18 tipos. El presupuesto permite mejorar un edificio, un mundo o todos los mundos sin modificar el saldo hasta confirmar.
+- Se conservan los 13 logros originales. El control de sectores, alquileres y nivel 3 reconoce las colonias anteriores. Se agregan Ciudad diversa, Barrio modelo, Corredor inmobiliario, Embajada, Muralla, Doble corona, Red de colonias y Primera promoción.
+- Cada campaña guarda su último informe de ausencia, el curso militar pagado y la referencia de ingresos para los objetivos. Son campos opcionales en las copias de formato 2. Las versiones anteriores del juego pueden rechazar copias nuevas.
+- Los edificios se completan de inmediato. El curso es la producción con plazo. Se cobra al encargarlo y se incorpora una única vez al reclamar los soldados.
+
+## Verificación
+
+Ejecutar `python tools/release.py` y `node tests/imperium.cjs` con Chromium y Playwright. Se puede indicar la ruta del navegador con `IMPERIUM_CHROME`.
+
+- Se comprobaron las condiciones de los 21 logros, la compra, alquiler, venta y mejora de todos los tipos, la cancelación, el presupuesto parcial, los precios de colonias previas y la restauración del resumen.
+- Se simularon dos campañas con ingresos independientes, un curso mientras el juego estaba cerrado, la vuelta desde segundo plano y la repetición del cobro. Se validaron las 40 metas económicas con sectores preparados y reloj acelerado, además de la ruta militar completa y las campañas individuales.
+- Se ensayó el cambio de 1.5 a 1.6 con cuatro partidas, el inicio offline y la reparación de un recurso al reconectar.
+
+## Seguimiento
+
+Probar en teléfonos físicos las voces y la suspensión del sistema. Contrastar el tiempo de juego real en los mundos avanzados con las pruebas aceleradas. El guardado sigue siendo local y se basa en la hora del dispositivo.
+
+---
+
 # Imperium 1.5.0 · Seguimiento del 18 de diciembre de 2026
 
 ## Decisiones

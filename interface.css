@@ -237,3 +237,30 @@ dialog .reader{display:block;width:100%;margin-top:8px;color:var(--a)}
 .voiceError{color:var(--r);clear:both}
 .chronicle .landing{margin-bottom:4px}
 #gameDialog:has(.chronicle)>.primary{position:sticky;bottom:0;box-shadow:0 6px 14px var(--panel)}
+/* Propiedades y resumen de campaña */
+.catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px}
+.catalog article,.activity,.owned{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px}
+.catalog article{display:flex;flex-direction:column;align-items:flex-start}
+.catalog article p{margin:5px 0 10px}
+.catalog article button{margin-top:auto;color:var(--a)}
+.catalog small,.quote small{letter-spacing:.6px;font-size:11px}
+.buildingIcon{margin-right:7px;font-size:1.25em}
+.owned,.activity,.bulk{margin:10px 0}
+.bulk{display:flex;flex-wrap:wrap;gap:6px}
+.bulk button{flex:1;color:var(--gold);font-size:13px}
+.owned .row{flex-wrap:wrap}
+.owned .maxOne{font-size:13px}
+.quote{max-height:38vh;overflow:auto;margin:12px 0}
+.quote article{font-size:14px}
+.activity summary{font-size:14px;color:var(--a);line-height:1.45}
+.activity p{margin:6px 0}
+@media(max-width:420px){
+ .playing nav button{font-size:13px}
+ .playing nav button span{display:block;margin-bottom:3px}
+ .catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .catalog article{padding:9px}
+ .catalog button,.catalog article p{font-size:12px;padding-inline:0}
+ .catalog h3{font-size:14px!important;overflow-wrap:anywhere}
+ .catalog .buildingIcon{display:block;font-size:22px}
+ .catalog article small{font-size:9px}
+}

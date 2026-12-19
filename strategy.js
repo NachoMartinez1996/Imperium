@@ -3,7 +3,32 @@ modes.push('Odisea')
 const planetNames='Tierra Nerea Asteria Calisto Nix Boreal Caldera Liria Ceres Ámbar Aquila Draco Nácar Sirio Talasa Aridia Umbra Helios Índigo Cronos Jano Lumen Aurora Zenith Bruma Orión Umbriel Telesto Iris Argos Tritón Ónix Éter Leda Arcturus Vela Tau Nébula Prisma Última'.split(' ')
 const nerea='Vega Oris Altair Cyra Thera Elara Sion Kael Vesta Nyx Lyra Eos Talos Nova Argo'.split(' ')
 const asteria='Iria Kalos Corin Sura Doria Iskandar Eira Tracia Adras Myra Hélade Pontos Samos Elide Trion'.split(' ')
-const props=[['Hábitat',300,60],['Mercado orbital',750,180],['Torre solar',1500,420]]
+// Los índices 0 a 2 se conservan para las partidas de versiones anteriores.
+// Nombre, precio, renta, símbolo, categoría y porcentaje de renta en niveles 2 y 3.
+const props=[
+ ['Hábitat',300,60,'🏠','Vivienda',200,300],
+ ['Mercado orbital',750,180,'🛒','Comercio',200,300],
+ ['Torre solar',1500,420,'☀️','Energía',200,300],
+ ['Casa modular',130,32,'🏡','Vivienda',180,240],
+ ['Residencia estudiantil',480,85,'🏘️','Vivienda',245,390],
+ ['Complejo residencial',2100,390,'🏢','Vivienda',210,405],
+ ['Kiosco',200,58,'🏪','Comercio',160,220],
+ ['Galería comercial',1100,225,'🛍️','Comercio',250,345],
+ ['Centro de distribución',3300,680,'📦','Comercio',235,360],
+ ['Posada',390,100,'🛏️','Turismo',185,275],
+ ['Hotel',1750,340,'🏨','Turismo',230,395],
+ ['Resort orbital',5600,980,'🪐','Turismo',240,385],
+ ['Taller',570,154,'🔧','Industria',182,263],
+ ['Fábrica',2600,550,'🏭','Industria',235,365],
+ ['Astillero',7200,1150,'🚀','Industria',220,400],
+ ['Parque eólico',950,225,'🌬️','Energía',218,325],
+ ['Central de fusión',4300,890,'⚡','Energía',225,350],
+ ['Academia militar',1250,165,'🎖️','Formación',195,310]
+]
+const academy=17
+const categories=[...new Set(props.map(p=>p[4]))]
+const icon=i=>'<span class="buildingIcon" aria-hidden="true">'+props[i][3]+'</span>'
+const allHoldings=g=>[g,...g.past].flatMap(holdings)
 const levels=[
   {name:'Fácil',first:50,base:60,extra:8,neutral:5,aiShare:25,localShare:15,odds:42,deploy:55,unit:7,cost:80,rent:90,goal:5000,rental:800},
   {name:'Normal',first:70,base:120,extra:15,neutral:10,aiShare:45,localShare:30,odds:28,deploy:65,unit:10,cost:100,rent:100,goal:10000,rental:1500},
@@ -36,7 +61,7 @@ const rules=(g=s)=>g.mode===3||g.number?odysseyRules[stage(g)-1]:soloRules[g.lev
 const propertyCost=(kind,r=rules())=>Math.round(props[kind][1]*r.cost/100)
 const upgradePrice=(p,r=rules())=>Math.round(propertyCost(p.kind,r)*(p.level===1?.6:1))
 const rentUnit=(kind,r=rules())=>Math.round(props[kind][2]*r.rent/100)
-const rentIncome=(p,r=rules())=>rentUnit(p.kind,r)*p.level
+const rentIncome=(p,r=rules())=>Math.round(rentUnit(p.kind,r)*(p.level===1?100:props[p.kind][p.level+3])/100)
 const resale=p=>Math.floor(p.invested*.8)
 const holdings=g=>g.zones.filter(z=>z.owner===1).flatMap(z=>z.props)
 function rentTotal(g){
@@ -68,12 +93,12 @@ function accrue(g,now,base,rents){
   g.last=now
   return gain
 }
-function settle(){
+function settle(now=Date.now()){
   if(!s||!produces(s))return
-  const now=Date.now(),elapsed=now-s.last
+  const elapsed=now-s.last
   if(elapsed<=0)return
   const r=revenue(),gain=accrue(s,now,r.base+r.work,r.rents)
-  if(elapsed>=5000&&gain>=20)toast('Producción acumulada · +'+fmt(gain)+' monedas')
+  return gain
 }
 const emptyStats=()=>({recruits:0,losses:0,enemyLosses:0,attacks:0,won:0,defenses:0,repelled:0,treaties:0,joined:0,
   produced:0,rents:0,sold:0,onTroops:0,onBuildings:0,built:0,upgraded:0,sales:0,onTravel:0})
@@ -211,6 +236,7 @@ function nextWorld(){
   s.zones=makeWorld(s)
   sel=1;tab=0;zoom=false;estateIndex=-1
   // Una sola escritura para el mapa nuevo y la consecuencia de su carta.
+  s.entryIncome=Math.max(s.entryIncome||0,rate())
   s.arrival=drawCard()
   log(planet(s)+' · '+eventText(s.arrival))
   sync()
@@ -218,9 +244,22 @@ function nextWorld(){
   window.scrollTo(0,0)
   showStory(stage(s)-1,0,true)
 }
+// La referencia se fija al llegar. Invertir o vender después no mueve la meta.
+function targets(g){
+  const r=rules(g),k=stage(g)-1
+  if(!k)return {territories:8,leases:6,top:0,rent:r.rental,cash:r.goal}
+  const territories=8+Math.floor(k/8),leases=6+Math.floor(k*.54)
+  const top=Math.floor(k/3)
+  const rent=Math.ceil(Math.max(r.rental,(1+k*.024)*rentUnit(2,r)*(.6+k*.56)))
+  const cash=Math.ceil(Math.max(r.goal,propertyCost(2,r)*leases*(1+k*.18),
+    r.shuttle*(.05+.008*k),Math.min(r.shuttle*.8,(g.entryIncome||0)*(3+k*.25))))
+  return {territories,leases,top,rent,cash}
+}
 function goals(){
-  const r=rules(),leased=holdings(s).filter(p=>p.rent&&p.level>=2).length
-  return [['Sectores en este mundo',held(s),8],['Alquileres de nivel 2 o 3 aquí',leased,6],['Renta local por minuto',rentTotal(s),r.rental],['Monedas en reserva',Math.floor(s.money),r.goal]]
+  const t=targets(s),leased=holdings(s).filter(p=>p.rent&&p.level>=2)
+  const list=[['Sectores en este mundo',held(s),t.territories],['Alquileres locales de nivel 2 o 3',leased.length,t.leases]]
+  if(t.top)list.push(['De ellos, al nivel máximo',leased.filter(p=>p.level===3).length,t.top])
+  return [...list,['Renta local por minuto',rentTotal(s),t.rent],['Monedas en reserva',Math.floor(s.money),t.cash]]
 }
 const eligible=()=>!s.end&&!victory(s)&&!s.invasion&&goals().every(([,actual,goal])=>actual>=goal)
 function meter([label,value,target]){
@@ -230,8 +269,9 @@ function mission(){
   settle()
   modal('<small>'+planet(s)+' · '+difficulty(s)+'</small><h2>Condiciones de victoria</h2>'+
     '<h3>Militar</h3>'+meter(['Controlá todo el mapa',held(s),15])+'<p>La victoria es automática al conquistar el último sector. La IA recibe '+fmt(rules().base)+' refuerzos por turno y '+fmt(rules().extra)+' por sector adicional. Cada territorio independiente suma '+fmt(rules().neutral)+'.</p>'+
-    (victory(s)?'<p>Ya ganaste. Podés seguir jugando en este mundo.</p>':'<h3>Económica</h3><p>Podés ganar sin conquistar el resto del mapa. Cumplí estos cuatro objetivos a la vez y elegí declarar la victoria.</p>'+
+    (victory(s)?'<p>Ya ganaste. Podés seguir jugando en este mundo.</p>':'<h3>Económica</h3><p>Podés ganar sin conquistar el resto del mapa. Cumplí todos los objetivos a la vez y elegí declarar la victoria.</p>'+
     '<div id="goals"></div><p id="goalHint"></p><button class="primary" id="declare" onclick="economicWin()">Declarar victoria económica</button>')+
+    (s.mode===3&&stage(s)>1&&!victory(s)?'<p>La renta y los contratos cuentan solo en '+planet(s)+'. La reserva considera el costo local, el viaje y el mayor ingreso por minuto registrado al llegar a un mundo. La meta queda fija hasta el próximo viaje.</p>':'')+
     (stage(s)<limit(s)?'<h3>Salida hacia '+planetNames[stage(s)]+'</h3>'+(s.shuttle?'<p>Transbordador comprado.</p>':'<p>Después de ganar, comprá el transbordador desde el resultado.</p><div id="funding"></div>'):''))
   updateFunding()
   refreshGoals()
@@ -258,19 +298,27 @@ function finishWorld(outcome){
   log(s.end+' · '+held(s)+'/15 sectores en '+s.worldMoves+' turnos.')
 }
 const marks=[
-  ['advance','Primer avance','Controlá dos sectores.',g=>held(g)>=2],
+  ['advance','Primer avance','Controlá dos sectores.',g=>held(g)>=2||g.past.length>0],
   ['peace','Diplomacia','Sumá soldados por rendición.',g=>g.stats.joined>0],
   ['shield','Bastión','Resistí un ataque enemigo.',g=>g.stats.repelled>0],
   ['army','Gran ejército','Reuní 1.000 soldados.',g=>g.total>=1000||g.peak>=1000],
   ['work','Pleno empleo','Asigná 100 soldados al trabajo.',g=>g.workers>=100],
-  ['rent','Primera renta','Alquilá una propiedad.',g=>rentTotal(g)>0],
-  ['tower','Arquitectura orbital','Mejorá una propiedad al nivel 3.',g=>holdings(g).some(p=>p.level===3)],
+  ['rent','Primera renta','Alquilá una propiedad.',g=>g.stats.rents>0||allHoldings(g).some(p=>p.rent)],
+  ['tower','Arquitectura orbital','Mejorá una propiedad al nivel 3.',g=>allHoldings(g).some(p=>p.level===3)],
   ['finance','Tesoro imperial','Acumulá 50.000 monedas.',g=>g.money>=50000],
   ['military','Mundo unificado','Ganá por conquista militar.',g=>g.outcome==='military'||g.past.some(w=>w.outcome==='military')],
   ['economic','Potencia económica','Declará una victoria económica.',g=>g.outcome==='economic'||g.dual||g.past.some(w=>w.outcome==='economic'||w.dual)],
   ['jump','Salto orbital','Llegá a Nerea en Odisea.',g=>g.past.length>0],
   ['galaxy','Más allá de la Tierra','Completá Odisea.',g=>g.mode===3&&victory(g)&&!transit(g)],
-  ['ultimate','Leyenda','Unificá los 15 sectores de Última en Extremo.',g=>g.mode===3&&g.level===3&&g.outcome==='military'&&!transit(g)]
+  ['ultimate','Leyenda','Unificá los 15 sectores de Última en Extremo.',g=>g.mode===3&&g.level===3&&g.outcome==='military'&&!transit(g)],
+  ['variety','Ciudad diversa','Alquilá inmuebles de cinco categorías distintas.',g=>new Set(allHoldings(g).filter(p=>p.rent).map(p=>props[p.kind][4])).size>=5],
+  ['perfect','Barrio modelo','Alquilá tres edificios de nivel 3 en un mismo sector.',g=>[g,...g.past].some(w=>w.zones.some(z=>z.owner===1&&z.props.filter(p=>p.rent&&p.level===3).length===3))],
+  ['trader','Corredor inmobiliario','Vendé diez propiedades en una campaña.',g=>g.stats.sales>=10],
+  ['envoy','Embajada','Conseguí cinco rendiciones en una campaña.',g=>g.stats.treaties>=5],
+  ['fort','Muralla','Resistí diez ofensivas en una campaña.',g=>g.stats.repelled>=10],
+  ['dual','Doble corona','Lográ ambas victorias en un mismo mundo.',g=>g.dual||g.past.some(w=>w.dual)],
+  ['network','Red de colonias','Cobrá alquileres en cinco mundos al mismo tiempo.',g=>[g,...g.past].filter(w=>rentTotal(w)>0).length>=5],
+  ['graduates','Primera promoción','Incorporá un contingente de la academia.',g=>g.graduated>0]
 ]
 const awardsKey='imperium.achievements.v1'
 let awards={}

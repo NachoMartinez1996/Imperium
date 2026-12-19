@@ -12,7 +12,7 @@
   const extraCost=(price,level)=>(level>1?Math.round(price*.6):0)+(level>2?price:0)
   function checkInvestment(p,world,g,old){
     object(p,['kind','rent','level','invested'],old?[]:['priorLevel'])
-    valid(int(p.kind,2)&&int(p.level,3)&&p.level>0&&typeof p.rent==='boolean'&&int(p.invested))
+    valid(int(p.kind,old?2:props.length-1)&&int(p.level,3)&&p.level>0&&typeof p.rent==='boolean'&&int(p.invested))
     const price=propertyCost(p.kind,old?levels[g.level]:rules(world))
     if(!old&&!('priorLevel'in p)){
       valid(p.invested===price+extraCost(price,p.level))
@@ -58,7 +58,7 @@
   function checkGame(g,index,old){
     if(g===null)return
     object(g,['mode','level','moves','total','workers','money','peak','last','log','zones','past','worldMoves','stats'],
-      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['revision','prior','arrival','dual','shuttle']])
+      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['revision','prior','arrival','dual','shuttle','activity','course','graduated','entryIncome']])
     valid(g.mode===index&&int(g.level,3)&&int(g.moves)&&int(g.worldMoves)&&int(g.total)&&int(g.workers,g.total))
     valid(number(g.money)&&int(g.last,8640000000000000)&&int(g.peak)&&g.peak>=g.total)
     if('focus'in g)valid(int(g.focus,14))
@@ -74,6 +74,19 @@
       if(g.mode===3)valid(stage(g)<=10*(g.level+1))
     }else{
       valid(g.revision===2&&(g.mode!==3||g.level===levelAt(stage(g))))
+      if('entryIncome'in g)valid(g.mode===3&&int(g.entryIncome))
+      if('graduated'in g)valid(int(g.graduated,g.stats.recruits))
+      if('course'in g){
+        object(g.course,['size','until'])
+        valid([100,200,300].includes(g.course.size)&&int(g.course.until,8640000000000000))
+      }
+      if('activity'in g){
+        const a=g.activity
+        object(a,['from','to','base','work','rents','earned','soldiersReady','attack'])
+        valid(int(a.from,a.to)&&int(a.to,g.last)&&int(a.base)&&int(a.work)&&int(a.rents))
+        valid([0,100,200,300].includes(a.soldiersReady)&&typeof a.attack==='boolean')
+        valid(Array.isArray(a.earned)&&a.earned.length<=marks.length&&a.earned.every(key=>marks.some(([id])=>id===key)))
+      }
       if('prior'in g){
         object(g.prior,['stage','level'])
         valid(int(g.prior.stage,stage(g))&&g.prior.stage>0&&int(g.prior.level,3))

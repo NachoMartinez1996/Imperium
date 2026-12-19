@@ -43,6 +43,8 @@ async function runSuite(){
  let browser
  try{
   browser=await chromium.launch({executablePath:process.env.IMPERIUM_CHROME||undefined})
+  await test(browser,url,management)
+  await test(browser,url,economicJourney)
   await test(browser,url,economy)
   await test(browser,url,campaigns)
   await test(browser,url,readingAndCombat)
@@ -496,4 +498,122 @@ async function legacySaves(p,ctx,url){
  await p.click('#gameDialog>button:last-child');await p.click('#settings')
  await Promise.all([p.waitForEvent('download'),p.click('#download')])
  console.log('Copias 1.4 y 1.5, producción pendiente, inversión histórica y reapertura de una victoria antigua verificadas.')
+}
+
+async function management(p,ctx,url){
+ await p.addInitScript(()=>{window.clock=1800000000000;Date.now=()=>window.clock})
+ await p.goto(url)
+ await p.evaluate(()=>{
+   mode=0;newLevel=1;fresh();dialog.close();openTab(2)
+   if(marks.length!==21||marks.some(([,,,test])=>test(s)))throw Error('Logro prematuro')
+   if(props.length!==18||categories.length!==6)throw Error('Catálogo')
+ })
+ for(const width of [320,360,390,768,1200]){
+   await p.setViewportSize({width,height:740})
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth===innerWidth&&[...document.querySelectorAll('.catalog article')].every(x=>x.scrollWidth<=x.clientWidth)))
+ }
+ await p.selectOption('#category','Formación')
+ assert.equal(await p.locator('.catalog article').count(),1)
+ await p.evaluate(()=>{
+   s.money=45500
+   buy(17);rent(0);work(10);train()
+   if(!s.course||s.course.size!==100)throw Error('Curso')
+   home();mode=1;fresh();dialog.close();home()
+   clock+=600000;mode=0;resume()
+ })
+ assert.ok(await p.locator('#activity').evaluate(el=>el.open))
+ const result=await p.evaluate(()=>[s.money,s.activity,s.total])
+ assert.equal(result[0],45500-1250-800+10*(140+40+165))
+ assert.deepEqual(result[1].earned,[])
+ assert.equal(result[1].soldiersReady,100)
+ await p.evaluate(()=>{home();mode=1;resume()})
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.activity.soldiersReady,s.activity.rents]),[2200,0,0])
+ await p.evaluate(()=>{home();mode=0;resume();collectTroops();collectTroops();home()})
+ await p.reload()
+ await p.click('#continueWorld')
+ assert.deepEqual(await p.evaluate(()=>[s.money,s.total,s.graduated]),[result[0],200,100])
+ await p.evaluate(()=>{
+   clock=s.last;leavePage();clock+=600000;wakePage();wakePage()
+   if(!s.activity.earned.includes('finance')||s.money!==50350)throw Error('Ausencia '+s.money)
+   openTab(2)
+   for(let kind=0;kind<props.length;kind++){
+     const before=s.money
+     s.money+=50000
+     buy(kind);rent(1)
+     preview(1)
+     if(!$('#applyPlan'))throw Error('Sin presupuesto')
+     dialog.close()
+     if(estateZone().props[1].level!==1)throw Error('Cancelar')
+     preview(1);$('#applyPlan').click()
+     const p=estateZone().props[1]
+     if(p.level!==3||rentIncome(p)<=rentUnit(kind))throw Error('Máximo')
+     const spent=p.invested
+     offerSale(1);$('#confirmSale').click()
+     if(s.money!==before+50000-spent+Math.floor(.8*spent))throw Error('Venta')
+   }
+   buy(0);rent(1);buy(1);rent(2)
+   s.money=180;preview('world');$('#applyPlan').click()
+   if(s.money!==0||estateZone().props[1].level!==2)throw Error('Presupuesto limitado')
+   preview('world')
+   if($('#applyPlan'))throw Error('Sin saldo')
+   dialog.close()
+   s.money=10000;preview('world');$('#applyPlan').click()
+   if(!awards.perfect||!awards.trader||!awards.graduates)throw Error('Logros')
+ })
+ await p.click('#settings')
+ const [download]=await Promise.all([p.waitForEvent('download'),p.click('#download')])
+ const data=fs.readFileSync(await download.path())
+ await p.locator('#file').setInputFiles({name:'activity.json',mimeType:'application/json',buffer:data})
+ await p.locator('#importList input[value="0"]').check()
+ await p.click('#confirmImport');await p.click('#continueWorld')
+ assert.equal(await p.evaluate(()=>s.graduated),100)
+ console.log('18 tipos, ventas, presupuestos, cursos, ausencias independientes y restauración verificados.')
+}
+
+async function economicJourney(p,ctx,url){
+ await p.goto(url)
+ await p.evaluate(async()=>{
+   let t=Date.now()
+   Date.now=()=>t
+   const check=(x,label)=>{if(!x)throw Error(label+' en '+stage(s))}
+   mode=3;fresh();dialog.close()
+   const earn=n=>{t+=Math.ceil(Math.max(0,n-s.money)*60000/rate())+1;settle()}
+   let last={cash:0,rent:0}
+   for(let n=1;n<=40;n++){
+     const goal=targets(s)
+     check(goal.cash>last.cash&&goal.rent>last.rent,'Escala')
+     last=goal
+     for(let i=0;i<goal.territories;i++)s.zones[i].owner=1
+     earn(3*goal.leases*propertyCost(2)+goal.cash)
+     for(let j=0;j<goal.leases;j++){sel=Math.floor(j/3);buy(2);rent(j%3)}
+     check(!eligible(),'Requisitos de nivel')
+     preview('world');$('#applyPlan').click()
+     check(eligible(),'Meta alcanzable')
+     if(n===2){
+       chooseEstate(0);estateSector=3;buy(3);rent(0);chooseEstate(-1);sel=4;buy(4)
+       const a=s.past[0].zones[3].props[0],b=s.zones[4].props[0]
+       const before=s.money
+       preview('all');$('#applyPlan').click()
+       check(a.level===3&&b.level===3&&before-s.money===a.invested+b.invested-propertyCost(3,odysseyRules[0])-propertyCost(4),'Tarifas locales')
+       earn(goal.cash)
+     }
+     mission();economicWin()
+     check(s.outcome==='economic','Victoria')
+     if(n<40){
+       earn(rules().shuttle)
+       buyShuttle();confirmTrip();nextWorld();dialog.close()
+     }
+     if(n%4===0)await new Promise(r=>setTimeout(r,0))
+   }
+   check(awards.network&&awards.galaxy&&!awards.ultimate,'Logros de Odisea')
+   const g=structuredClone(s)
+   g.stats.treaties=5;g.stats.joined=1;g.stats.repelled=10;g.stats.sales=10
+   g.peak=1000;g.workers=100;g.total=100;g.dual=true;g.outcome='military';g.graduated=100
+   g.zones.forEach(z=>z.owner=1)
+   for(const [i,k] of [0,1,2,9,12].entries())g.zones[i].props[0].kind=k
+   for(const [id,,,test] of marks)check(test(g),id)
+ })
+ await p.click('#settings')
+ await Promise.all([p.waitForEvent('download'),p.click('#download')])
+ console.log('Objetivos económicos alcanzables en los 40 mundos y condiciones de los 21 logros verificadas.')
 }

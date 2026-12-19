@@ -44,7 +44,7 @@ Hay 18 cartas de viaje. Una carta modifica el saldo, los soldados en armas o la 
 
 **Militar.** Ganás al dominar los 15 sectores. Atacá un sector conectado por una ruta. Si acepta rendirse, sus defensores se suman a tus filas. Si rechaza la oferta, los ejércitos combaten por diferencia. Con 200 en armas contra 50 quedan 150. Los trabajadores se mantienen al margen.
 
-**Económica.** Desde "Objetivos" podés declarar la victoria al controlar al menos 8 sectores y tener 6 propiedades alquiladas de nivel 2 o 3 en el mundo actual. Al mismo tiempo debés alcanzar la renta local y la reserva de monedas indicadas. Primero resolvé cualquier defensa pendiente. En las campañas de un solo mundo se aplican estos valores.
+**Económica.** Desde "Objetivos" podés declarar la victoria. En una campaña individual y al principio de Odisea necesitás al menos 8 sectores y 6 propiedades alquiladas de nivel 2 o 3 en el mundo actual. Al mismo tiempo debés alcanzar la renta local y la reserva de monedas indicadas. Primero resolvé cualquier defensa pendiente. En las campañas de un solo mundo se aplican estos valores.
 
 | Nivel | Soldado | Hábitat | Mercado orbital | Torre solar | Renta local por minuto | Reserva de monedas |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -52,6 +52,16 @@ Hay 18 cartas de viaje. Una carta modifica el saldo, los soldados en armas o la 
 | Normal | 10 | 300 | 750 | 1.500 | 1.500 | 10.000 |
 | Difícil | 14 | 390 | 975 | 1.950 | 2.400 | 18.000 |
 | Extremo | 20 | 510 | 1.275 | 2.550 | 3.600 | 30.000 |
+
+En Odisea los requisitos crecen con los precios, la dificultad y el avance de la expedición. La reserva considera también el mayor ingreso por minuto registrado al llegar a un mundo. Se fija al entrar y tiene un límite para evitar que aumentar la producción haga inalcanzable la victoria. Para partidas anteriores se toma como primer registro el ingreso al retomar. Estas son las metas mínimas.
+
+| Mundo | Sectores | Alquileres mejorados | De ellos al nivel 3 | Renta local por minuto | Reserva mínima |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 8 | 6 | 0 | 800 | 5.000 |
+| 11 | 9 | 11 | 3 | 4.421 | 231.790 |
+| 21 | 10 | 16 | 6 | 14.531 | 1.631.701 |
+| 31 | 11 | 22 | 10 | 34.448 | 5.956.020 |
+| 40 | 12 | 27 | 13 | 62.951 | 12.161.390 |
 
 ## El turno de Custodia
 
@@ -63,15 +73,25 @@ Las guarniciones dependen de la dificultad, la etapa, la posición del sector y 
 
 En "Ejército" escribí una cantidad entera positiva y tocá "Asignar" para pasar soldados al trabajo o "Retirar" para que vuelvan a combatir. También podés movilizarlos a todos. El reclutamiento tiene un campo independiente, con precio total y botón "Máx.".
 
-Al empezar ganás 120 monedas por minuto más 20 por sector y 4 por trabajador. Cada sector admite tres propiedades. La mejora al nivel 2 cuesta el 60 % del precio local de construcción y duplica la renta. La mejora al nivel 3 cuesta el precio completo y triplica la renta inicial. Al vender recuperás el 80 % del dinero invertido, incluidas las mejoras.
+Al empezar ganás 120 monedas por minuto más 20 por sector y 4 por trabajador. Cada sector admite tres propiedades. La mejora al nivel 2 cuesta el 60 % del precio local de construcción y la del nivel 3 cuesta el precio completo. La renta depende del inmueble y del nivel. Al vender recuperás el 80 % del dinero invertido, incluidas las mejoras.
 
 La producción usa el reloj del dispositivo y sigue al cerrar el juego, cambiar de campaña o ganar. La derrota detiene la producción. La IA espera tu turno.
 
+## Propiedades y actividad durante la ausencia
+
+Hay 18 inmuebles de vivienda, comercio, turismo, industria, energía y formación. El catálogo muestra la renta de cada nivel y cuánto tarda el primer alquiler en recuperar la inversión. El kiosco recupera rápido el desembolso inicial. El astillero requiere más capital y produce una renta alta en un solo terreno.
+
+"Mejorar al máximo posible" calcula cuántos niveles podés pagar. También podés elegir todos los inmuebles de un mundo o de toda la campaña. El presupuesto prioriza los contratos activos y luego los edificios disponibles. En cada grupo recorre los inmuebles un nivel por ronda, del más barato al más caro. Al confirmar se cobra exactamente lo presupuestado, aunque haya entrado más dinero. Las obras son instantáneas.
+
+Alquilá una academia militar y encargá un curso desde "Ejército". La academia alquilada de mayor nivel determina el cupo de 100, 200 o 300 soldados por curso. Pagás un 20 % menos que con reclutamiento inmediato. Cada campaña admite un curso simultáneo de cinco minutos. Un curso pagado sigue vigente aunque vendas el edificio o viajes. Al incorporar a los egresados se calcula la movilización rival.
+
+Cada campaña conserva su último resumen de ausencia desde un segundo. Se abre solo a partir de 30 segundos o si hubo logros o egresados. Muestra el tiempo, ingresos por fuente, egresados, logros y defensas pendientes. La acreditación se basa en el reloj local y el último instante liquidado. El resumen es de consulta y leerlo no genera otra acreditación.
+
 ## Logros, estadísticas y copias
 
-Los 13 logros se conservan en el dispositivo aunque reinicies una campaña. Las estadísticas muestran combates, bajas, rendiciones, defensas, producción, gastos, alquileres y ventas. Las partidas de versiones anteriores conservan los turnos y las inversiones ya realizadas. Una Odisea antigua pasa a la dificultad de su mundo y mantiene el mapa actual. Los viajes ya hechos quedan saldados. Si completaste una ruta anterior de 10, 20 o 30 mundos, podés continuar desde esa victoria.
+Los 21 logros se conservan en el dispositivo aunque reinicies una campaña. Las estadísticas muestran combates, bajas, rendiciones, defensas, producción, gastos, alquileres y ventas. Las partidas de versiones anteriores conservan los turnos y las inversiones ya realizadas. Una Odisea antigua pasa a la dificultad de su mundo y mantiene el mapa actual. Los viajes ya hechos quedan saldados. Si completaste una ruta anterior de 10, 20 o 30 mundos, podés continuar desde esa victoria.
 
-En "Ajustes" podés descargar las partidas y los logros en un archivo JSON. Para restaurar, importá la copia y elegí las campañas. Se admiten las copias de las versiones 1.4 y 1.5. Se valida el archivo completo, se combinan los logros y se guarda una copia previa local. Las campañas no seleccionadas quedan intactas. Sin cuentas ni sincronización remota. Borrar los datos del sitio elimina las partidas y copias locales. Guardá el archivo descargado en otro lugar.
+En "Ajustes" podés descargar las partidas y los logros en un archivo JSON. Para restaurar, importá la copia y elegí las campañas. Se admiten las copias de las versiones 1.4, 1.5 y 1.6. Se valida el archivo completo, se combinan los logros y se guarda una copia previa local. Las campañas no seleccionadas quedan intactas. Sin cuentas ni sincronización remota. Borrar los datos del sitio elimina las partidas y copias locales. Guardá el archivo descargado en otro lugar.
 
 ## Aplicación y audio
 
