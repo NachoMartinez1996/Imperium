@@ -591,11 +591,25 @@ function attack(){
   radio.effect('call')
   radio.speak(lines)
 }
+function refreshProposal(){
+  if(!proposal||!transmission.open||!playing||s.end||proposal.target!==sel||proposal.turn!==s.moves)return
+  const z=s.zones[sel],a=army()
+  if(!canAttack(z))return
+  const d=z.d,odds=surrenderChance(z,a)
+  if(proposal.a===a&&proposal.d===d)return
+  Object.assign(proposal,{a,d,odds})
+  $('#yourCount').textContent=fmt(a)
+  $('#theirCount').textContent=fmt(d)
+  $('#oddsLabel').textContent=d?'Probabilidad de rendición':'Entrega pacífica'
+  $('#oddsValue').textContent=odds+' %'
+  $('#conditions').textContent=d?'Si aceptan, se suman '+soldiers(d)+' sin bajas. Si rechazan, el combate es inmediato. Los efectivos se actualizan si llegan refuerzos.':'El sector se incorpora sin combate.'
+}
 function sendOffer(){
+  settle()
+  refreshProposal()
   const pending=proposal
   if(!pending||!transmission.open)return
   proposal=null
-  settle()
   const z=s.zones[sel],a=army()
   if(!canAttack(z)||pending.target!==sel||pending.turn!==s.moves||pending.a!==a||pending.d!==z.d){
     transmission.close()
@@ -809,7 +823,7 @@ setInterval(()=>{
  if(!playing||!produces(s)||document.hidden||away)return
  const graduated=s.graduated,course=s.course
  settle()
- if(graduated!==s.graduated||course!==s.course){save();if(!dialog.open&&!transmission.open&&tab===0){draw();return} if($('#training')){$('#training').innerHTML=trainingInfo();const roster=$('.forces b');if(roster)roster.textContent=fmt(army());if($('#panel h2'))$('#panel h2').textContent=soldiers(s.total);if($('#amount'))checkAmount()}}
+ if(graduated!==s.graduated||course!==s.course){refreshProposal();save();if(!dialog.open&&!transmission.open&&tab===0){draw();return} if($('#training')){$('#training').innerHTML=trainingInfo();const roster=$('.forces b');if(roster)roster.textContent=fmt(army());if($('#panel h2'))$('#panel h2').textContent=soldiers(s.total);if($('#amount'))checkAmount()}}
  if($('#training')&&s.course&&!$('#training button'))$('#training').innerHTML=trainingInfo()
  const values=document.querySelectorAll('.stats b');if(values.length>=4){values[0].textContent=fmt(s.money);values[1].textContent='+'+fmt(rate());values[2].textContent=fmt(army())}
  fitStats()

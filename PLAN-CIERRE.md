@@ -1,3 +1,9 @@
+# Imperium 3.0.1 · Previsión de combate
+
+- Se refrescan los efectivos y probabilidades durante la negociación cuando llegan refuerzos de la academia, sin descartar el diálogo por un cambio legítimo de tropas.
+
+---
+
 # Imperium 3.0.0 · Economía energética y niebla de guerra
 
 - Motor común para la red, formación y desarrollo de Custodia; 22 propiedades, prioridades, suspensión, presupuestos, metas de desarrollo, ingresos y 48 logros. Ver [ECONOMIA.md](ECONOMIA.md).

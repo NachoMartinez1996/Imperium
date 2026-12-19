@@ -429,6 +429,8 @@ async function readingAndCombat(p,ctx,url){
  await p.click('#keepPlaying')
  await p.click('button[onclick="attack()"]')
  await p.evaluate(()=>Math.random=()=>.9999)
+ // La academia puede formar nuevos soldados mientras se está negociando.
+ await p.evaluate(()=>{const t=Date.now();s.total+=6;refreshProposal();if(+$('#yourCount').textContent.replaceAll('.','')!==army())throw Error('Previsión obsoleta')})
  await p.click('#sendOffer')
  assert.ok(await p.evaluate(()=>spoken.some(([role])=>role==='Uno')))
  await p.click('#returnFromBattle')
