@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function player(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && get(/databases/$(database)/documents/mpAccess/$(uid)).data.enabled == true;
+    }
+    match /mpOrders/{uid} {
+      function valid() {
+        let d = request.resource.data;
+        return player(uid) && d.keys().hasOnly(['seq','pending','body','at'])
+          && d.seq is int && d.pending == true && d.at == request.time
+          && d.body is string && d.body.size() <= 1600;
+      }
+      allow get: if player(uid);
+      allow create: if valid() && request.resource.data.seq == 1;
+      allow update: if valid() && resource.data.pending == false
+        && request.resource.data.seq == resource.data.seq + 1
+        && request.time >= resource.data.at + duration.value(300, 'ms');
+    }
+    match /mpUsers/{uid}/matches/{id} {
+      allow read: if player(uid);
+      match /view/{doc} {
+        allow get: if player(uid);
+      }
+      match /history/{page} {
+        allow read: if player(uid);
+      }
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

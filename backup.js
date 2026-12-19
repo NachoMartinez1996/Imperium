@@ -58,7 +58,7 @@
   function checkGame(g,index,old){
     if(g===null)return
     object(g,['mode','level','moves','total','workers','money','peak','last','log','zones','past','worldMoves','stats'],
-      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['revision','prior','arrival','dual','shuttle','activity','course','graduated','entryIncome']])
+      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['revision','prior','arrival','dual','shuttle','activity','course','autoTraining','graduated','entryIncome']])
     valid(g.mode===index&&int(g.level,3)&&int(g.moves)&&int(g.worldMoves)&&int(g.total)&&int(g.workers,g.total))
     valid(number(g.money)&&int(g.last,8640000000000000)&&int(g.peak)&&g.peak>=g.total)
     if('focus'in g)valid(int(g.focus,14))
@@ -75,6 +75,7 @@
     }else{
       valid(g.revision===2&&(g.mode!==3||g.level===levelAt(stage(g))))
       if('entryIncome'in g)valid(g.mode===3&&int(g.entryIncome))
+      if('autoTraining'in g)valid(typeof g.autoTraining==='boolean')
       if('graduated'in g)valid(int(g.graduated,g.stats.recruits))
       if('course'in g){
         object(g.course,['size','until'])
@@ -84,7 +85,7 @@
         const a=g.activity
         object(a,['from','to','base','work','rents','earned','soldiersReady','attack'])
         valid(int(a.from,a.to)&&int(a.to,g.last)&&int(a.base)&&int(a.work)&&int(a.rents))
-        valid([0,100,200,300].includes(a.soldiersReady)&&typeof a.attack==='boolean')
+        valid(int(a.soldiersReady)&&a.soldiersReady%100===0&&typeof a.attack==='boolean')
         valid(Array.isArray(a.earned)&&a.earned.length<=marks.length&&a.earned.every(key=>marks.some(([id])=>id===key)))
       }
       if('prior'in g){

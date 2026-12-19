@@ -1,0 +1,983 @@
+// Se carga el SDK únicamente cuando se abre el multijugador.
+;(() => {
+  const config = {
+    apiKey: 'AIzaSyDNZTonSNli4H-HAT-Z9SPxcPxoFcVb1s4',
+    authDomain: 'museofamiliar.firebaseapp.com',
+    projectId: 'museofamiliar',
+    storageBucket: 'museofamiliar.firebasestorage.app',
+    messagingSenderId: '911704137767',
+    appId: '1:911704137767:web:a5fe23978db2bc81c32e02',
+    measurementId: 'G-1G3C27RKS5',
+  }
+  const root = $('#duel'),
+    query = (s) => root.querySelector(s)
+  const esc = (x) =>
+    String(x ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;')
+  const date = (n) =>
+    new Date(n).toLocaleString('es-AR', { hour12: false, dateStyle: 'short', timeStyle: 'short' })
+  const kinds = { duel: 'Duelo de imperios', race: 'Odisea competitiva', coop: 'Odisea cooperativa' }
+  const clocks = { turn: 'Por turnos', live: 'Tiempo real', delay: 'Tiempo real con defensa' }
+  const wins = { both: 'Militar o económica', military: 'Militar', economic: 'Económica' }
+  const pages = ['Territorios', 'Ejército', 'Propiedades', 'Diplomacia', 'Objetivos', 'Informes']
+  const invitation = () => location.hash.match(/^#duelo=([a-f0-9]{24})$/)?.[1] || ''
+  const opt = (pairs, selected) =>
+    Object.entries(pairs)
+      .map(
+        ([k, v]) =>
+          `<option value="${esc(k)}" ${String(selected) === k ? 'selected' : ''}>${esc(v)}</option>`,
+      )
+      .join('')
+  const choice = (title, name, list, selected) =>
+    `<label>${title}<select name="${name}">${opt(list, selected)}</select></label>`
+  const amount = (title, name, n = 1, min = 1, max = 1000000000) =>
+    `<label>${title}<input type="number" inputmode="numeric" name="${name}" min="${min}" max="${max}" value="${n}" required></label>`
+  const btn = (title, act, data = '', off = false, style = '') =>
+    `<button type="button" class="${style}" data-act="${act}" data-value="${esc(data)}" ${off ? 'disabled' : ''}>${title}</button>`
+  const card = (title, html) => `<article><h3>${title}</h3>${html}</article>`
+  const row = (...items) => `<div class="mpRow">${items.join('')}</div>`
+  const stat = (label, x) => `<div><small>${label}</small><b>${x}</b></div>`
+  const form = (type, contents, button, disabled = false) =>
+    `<form data-form="${type}">${contents}<button class="primary" ${disabled ? 'disabled' : ''}>${button}</button></form>`
+  let f,
+    auth,
+    db,
+    user,
+    authOff,
+    off = [],
+    stopView,
+    orderRef,
+    seq = 0,
+    allowed = false,
+    busy = false,
+    waiting = false
+  let status = '',
+    list = [],
+    v,
+    match = '',
+    panel = 0,
+    selected = 0,
+    screen = 'lobby',
+    archive = [],
+    cursor,
+    more = true,
+    report = '',
+    boot
+  function message(text) {
+    status = text
+    if (query('#mpStatus'))
+      query('#mpStatus').textContent = (navigator.onLine ? '' : 'Sin conexión. ') + text
+  }
+  function error(e) {
+    message(
+      e.code === 'permission-denied'
+        ? 'Acceso pendiente. Pedile al administrador que habilite tu UID y tocá Reintentar.'
+        : e.code === 'auth/popup-closed-by-user'
+          ? 'Se cerró el acceso con Google.'
+          : 'No se pudo conectar. Revisá la conexión e intentá otra vez. ' + (e.code || ''),
+    )
+  }
+  function leaveMatch() {
+    stopView?.()
+    stopView = null
+    v = null
+    match = ''
+    archive = []
+    cursor = null
+    more = true
+    report = ''
+    radio.setGame?.(false)
+  }
+  function disconnect() {
+    leaveMatch()
+    off.forEach((fn) => fn())
+    off = []
+    allowed = false
+    busy = false
+    waiting = false
+    list = []
+    user = null
+    seq = 0
+  }
+  function identify(account) {
+    disconnect()
+    user = account
+    status = ''
+    screen = invitation() ? 'join' : 'lobby'
+    drawMP()
+    if (!user) return
+    const uid = user.uid
+    orderRef = f.doc(db, 'mpOrders', uid)
+    off.push(
+      f.onSnapshot(
+        orderRef,
+        (snap) => {
+          if (snap.metadata.hasPendingWrites) return
+          const o = snap.data(),
+            first = !allowed
+          allowed = true
+          seq = o?.seq || 0
+          if (first) {
+            off.push(
+              f.onSnapshot(
+                f.query(f.collection(db, 'mpUsers', uid, 'matches'), f.orderBy('at', 'desc')),
+                (docs) => {
+                  list = docs.docs.map((x) => ({ ...x.data(), id: x.id }))
+                  if (!match && ['lobby', 'history'].includes(screen)) drawMP()
+                },
+                error,
+              ),
+            )
+            drawMP()
+          }
+          if (o?.pending) {
+            waiting = true
+            message('Orden recibida por Firebase. Esperando al árbitro…')
+            return
+          }
+          if (waiting || busy) {
+            waiting = false
+            busy = false
+            message(o?.error || 'Orden confirmada.')
+            if (o?.match && !o.error && o.match !== match) openMatch(o.match)
+          }
+        },
+        (e) => {
+          disconnect()
+          user = account
+          drawMP()
+          error(e)
+        },
+      ),
+    )
+  }
+  async function open() {
+    if (playing) return
+    document.body.classList.add('multiplayer')
+    main.hidden = true
+    root.hidden = false
+    window.scrollTo(0, 0)
+    message('Conectando con Firebase…')
+    drawMP()
+    try {
+      const url = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-'
+      boot ??= Promise.all(['app', 'auth', 'firestore'].map((k) => import(url + k + '.js'))).then(
+        (parts) => {
+          f = Object.assign({}, ...parts)
+          const app = f.initializeApp(config, 'imperium')
+          auth = f.getAuth(app)
+          db = f.getFirestore(app)
+        },
+      )
+      await boot
+      if (root.hidden) return
+      authOff?.()
+      authOff = f.onAuthStateChanged(auth, identify, error)
+    } catch (e) {
+      boot = null
+      drawMP()
+      error(e)
+    }
+  }
+  function close() {
+    document.body.classList.remove('multiplayer')
+    authOff?.()
+    disconnect()
+    radio.stop()
+    root.hidden = true
+    root.innerHTML = ''
+    main.hidden = false
+    if (invitation()) history.replaceState(null, '', location.pathname + location.search)
+  }
+  async function send(a) {
+    if (!allowed || busy || waiting) return message('Esperá la confirmación anterior.')
+    if (!navigator.onLine) return message('Volvé a conectarte antes de dar una orden.')
+    busy = true
+    message('Enviando orden…')
+    const body = JSON.stringify({ ...a, ...(v ? { match, rev: v.rev } : {}) })
+    const expected = seq,
+      ref = orderRef
+    try {
+      await f.runTransaction(db, async (t) => {
+        const old = (await t.get(ref)).data()
+        if (old?.pending || (old?.seq || 0) !== expected) throw Error('changed')
+        t.set(ref, { seq: expected + 1, pending: true, at: f.serverTimestamp(), body })
+      })
+    } catch (e) {
+      busy = false
+      message('No se confirmó el envío. Revisá el estado y volvé a intentar.')
+    }
+  }
+  const key = () => 'imperium.mp.seen.' + user.uid + '.' + match
+  function remember() {
+    if (!v?.world || !user || document.hidden) return
+    try {
+      localStorage.setItem(
+        key(),
+        JSON.stringify({ at: Date.now(), stats: v.p.stats, last: v.log[0]?.id || 0 }),
+      )
+    } catch {}
+  }
+  function openMatch(id) {
+    leaveMatch()
+    match = id
+    screen = 'match'
+    panel = 0
+    selected = 0
+    status = ''
+    drawMP()
+    if (invitation()) history.replaceState(null, '', location.pathname + location.search)
+    stopView = f.onSnapshot(
+      f.doc(db, 'mpUsers', user.uid, 'matches', id, 'view', 'current'),
+      (snap) => {
+        if (!snap.exists() || id !== match) return
+        const next = JSON.parse(snap.data().json)
+        const draft = document.activeElement?.closest('#duel form')
+        const filled = draft && Object.fromEntries(new FormData(draft))
+        const field = document.activeElement?.name
+        if (!v || v.p.n !== next.p.n || (!v.world && next.world)) {
+          selected = next.world?.zones.findIndex((z) => z.owner === next.i) ?? 0
+          selected = Math.max(0, selected)
+        }
+        const previous = v?.log[0]?.id
+        v = next
+        if (previous == null) absence()
+        if (v.world && v.pending.some((x) => x.to === v.i) && previous !== v.log[0]?.id)
+          message('Hay una defensa pendiente.')
+        const news = v.log.find(
+          (x) =>
+            x.id > previous &&
+            ['battle', 'attack', 'diplomacy', 'result', 'award', 'card', 'turn'].includes(x.type),
+        )
+        if (news && !document.hidden) radio.action(news.type === 'battle' ? 'battle' : 'join', news.text)
+        radio.setGame?.(v.state === 'active')
+        drawMP()
+        if (filled) {
+          const updated = query('[data-form="' + draft.dataset.form + '"]')
+          if (updated) {
+            for (const [name, value] of Object.entries(filled)) {
+              const input = updated.elements.namedItem(name)
+              if (input && input.type !== 'hidden' && input.type !== 'checkbox') input.value = value
+            }
+            if (updated.elements.deal)
+              updated.elements.deal.dispatchEvent(new Event('change', { bubbles: true }))
+            updated.elements.namedItem(field)?.focus({ preventScroll: true })
+          }
+        }
+        remember()
+      },
+      error,
+    )
+    window.scrollTo(0, 0)
+  }
+  function absence() {
+    let old
+    try {
+      old = JSON.parse(localStorage.getItem(key()))
+    } catch {}
+    if (!old || !v.world || (Date.now() - old.at < 3000 && v.log[0]?.id === old.last)) return
+    const delta = (k) => fmt(v.p.stats[k] - old.stats[k])
+    const updates = v.log.filter((x) => x.id > old.last)
+    report = `<details open><summary>Desde tu última visita • ${duration(Math.max(0, Date.now() - old.at)) || 'recién'}</summary><p>+${delta('income')} monedas • ${delta('formed')} egresados • ${delta('conquests')} conquistas • ${delta('loss')} bajas</p>${feed(updates.slice(0, 6))}${updates.length > 6 ? '<p>Consultá el resto en Informes.</p>' : ''}</details>`
+  }
+  function lobby() {
+    const history = screen === 'history'
+    const items = list.filter((x) => (history ? x.result : x.state !== 'finished'))
+    return (
+      row(btn('Crear partida', 'new', '', '', 'mpAccent'), btn('Unirse', 'join')) +
+      row(btn('Mis partidas', 'lobby', '', !history), btn('Historial', 'history', '', history)) +
+      (items.length
+        ? items
+            .map((x) =>
+              card(
+                esc(x.name) + (x.rival ? ' / ' + esc(x.rival) : ''),
+                `<small>${kinds[x.kind]} • ${clocks[x.clock]}</small><p>${x.state === 'waiting' ? 'Esperando invitado' : history ? (x.winner === -1 ? 'Empate' : x.winner === x.i || x.winner === 2 ? 'Victoria' : 'Derrota') + ' • ' + esc(x.result) : 'Ronda ' + x.round + (x.clock === 'turn' ? (x.turn ? ' • Tu turno' : ' • Turno rival') : '')} • ${date(x.at)}</p>` +
+                  btn(
+                    x.state === 'waiting' ? 'Invitar' : history ? 'Ver resultado' : 'Continuar',
+                    'open',
+                    x.id,
+                  ),
+              ),
+            )
+            .join('')
+        : '<p>Todavía no hay partidas en esta lista.</p>')
+    )
+  }
+  function setup(join) {
+    const sigils = ['♜', '⚔', '⚓', '★', '☀', '◆', '♞', '♛']
+    return form(
+      join ? 'join' : 'create',
+      `<h2>${join ? 'Unirme con código' : 'Partida privada'}</h2>` +
+        (join
+          ? `<label>Invitación<input name="code" value="${invitation()}" placeholder="Código o enlace" required></label>`
+          : '') +
+        `<label>Nombre del imperio<input name="name" required maxlength="24" placeholder="Ej. Imperio del Paraná"></label>` +
+        row(
+          choice('Emblema', 'sigil', Object.fromEntries(sigils.map((x) => [x, x])), join ? '♞' : '♜'),
+          `<label>Color<input type="color" name="color" value="${join ? '#ffac75' : '#41e9ce'}"></label>`,
+        ) +
+        (join
+          ? ''
+          : choice('Campaña', 'kind', kinds) +
+            `<div id="mpDuel">${row(
+              choice('Mundo', 'mode', modes.slice(0, 3)),
+              choice(
+                'Dificultad',
+                'level',
+                levels.map((r) => r.name),
+                1,
+              ),
+            )}<label><input type="checkbox" name="ai"> Incluir a Custodia (IA)</label></div><p id="mpOdyssey" hidden>40 mundos desde la Tierra. La IA está activa y la dificultad cambia cada diez mundos.</p>` +
+            choice('Ritmo de juego', 'clock', clocks) +
+            `<div id="mpDelay" hidden>${amount('Horas para defender', 'hours', 8, 1, 72)}</div><p id="mpPace">Una acción militar por turno. Los dos imperios producen al cerrar cada ronda.</p>` +
+            amount('Duración en horas • 0 para jugar sin límite', 'limit', 0, 0, 8760) +
+            choice('Victoria', 'goal', wins) +
+            '<label><input type="checkbox" name="events" checked> Cartas de la Providencia</label>'),
+      join ? 'Ingresar a la partida' : 'Crear y obtener invitación',
+    )
+  }
+  const link = () => location.origin + location.pathname + '#duelo=' + match
+  function invite() {
+    const qr = qrcode(0, 'M')
+    qr.addData(link())
+    qr.make()
+    return card(
+      'Esperando al otro imperio',
+      `<p>El código admite una sola incorporación. Compartilo en privado.</p><div class="mpQR">${qr.createSvgTag(4, 16)}</div>
+ <strong>${match}</strong><input readonly aria-label="Enlace de invitación" value="${esc(link())}">` +
+        row(btn('Copiar código', 'copy'), btn('Compartir enlace', 'share')),
+    )
+  }
+  function feed(items) {
+    return items
+      .map((x) => `<p class="mpEvent"><small>${date(x.at)} • Ronda ${x.round}</small>${esc(x.text)}</p>`)
+      .join('')
+  }
+  function timeline() {
+    const result = v.result
+    const stats = (p) =>
+      Object.entries({
+        income: 'Monedas generadas',
+        formed: 'Egresados',
+        loss: 'Bajas',
+        conquests: 'Conquistas',
+        trades: 'Acuerdos',
+        attacks: 'Ataques',
+        defenses: 'Defensas exitosas',
+        built: 'Construcciones',
+      })
+        .map(([k, label]) => stat(label, fmt(p[k])))
+        .join('')
+    const events = archive.length ? [...v.log.filter((x) => x.id > archive[0].id), ...archive] : v.log
+    return (
+      card(
+        'Estadísticas de tu imperio',
+        '<div class="mpStats">' +
+          stats(v.p.stats) +
+          '</div><p>🏅 ' +
+          (v.p.awards.join(' • ') || 'Sin logros todavía') +
+          '</p>',
+      ) +
+      (result
+        ? card('Rival al cierre', '<div class="mpStats">' + stats(result.stats[1 - v.i]) + '</div>')
+        : '') +
+      card(
+        'Centro de notificaciones',
+        `<details><summary>Historial diplomático</summary>${feed(events.filter((x) => x.type === 'diplomacy')) || '<p>Sin propuestas en este tramo.</p>'}</details>` +
+          feed(events) +
+          (more ? btn(archive.length ? 'Ver anteriores' : 'Consultar archivo permanente', 'older') : ''),
+      )
+    )
+  }
+  async function older() {
+    const id = match
+    const ref = f.collection(db, 'mpUsers', user.uid, 'matches', id, 'history')
+    const docs = await f.getDocs(
+      f.query(ref, f.orderBy('rev', 'desc'), ...(cursor ? [f.startAfter(cursor)] : []), f.limit(20)),
+    )
+    if (id !== match) return
+    cursor = docs.docs.at(-1)
+    more = docs.size === 20
+    archive.push(...docs.docs.flatMap((d) => JSON.parse(d.data().json).reverse()))
+    drawMP()
+  }
+  function mapPanel(mine) {
+    const { world: w, p, rival: q, i } = v,
+      z = w.zones[selected]
+    const earth = w.mode === 0 || w.number === 1
+    const color = (j) => (j === i ? p.color : j === 1 - i ? q.color : j === 2 ? '#ff7992' : '#adc1dd')
+    const owner = (j) =>
+      j === i ? 'Vos' : j === 1 - i ? esc(q.name) : j === 2 ? 'Custodia' : 'Independiente'
+    const map = `<svg class="mpMap" viewBox="0 0 1080 486" aria-label="Sectores de ${w.name}"><defs><clipPath id="mpEarth"><path d="${earth ? land : ''}"/></clipPath></defs>
+ <g ${earth ? 'clip-path="url(#mpEarth)"' : ''}>${w.zones.map((t, k) => `<polygon data-act="sector" data-value="${k}" points="${cell(t, w.zones)}" fill="${color(t.owner)}" opacity="${k === selected ? 0.9 : 0.42}" stroke="#081226" stroke-width="4"/>`).join('')}</g>
+ ${w.zones
+   .map((t, k) =>
+     t.links
+       .filter((j) => j > k)
+       .map(
+         (j) =>
+           `<path d="M${t.x} ${t.y}L${w.zones[j].x} ${w.zones[j].y}" pointer-events="none" stroke="#daeaff88" stroke-dasharray="8 5" stroke-width="4"/>`,
+       )
+       .join(''),
+   )
+   .join('')}
+ ${w.zones.map((t, k) => `<g data-act="sector" data-value="${k}" transform="translate(${t.x} ${t.y})"><circle r="36" fill="#06132b" stroke="${k === selected ? 'white' : color(t.owner)}" stroke-width="${k === selected ? 9 : 5}"/><text fill="white" text-anchor="middle" y="11" font-size="32">${k + 1}</text></g>`).join('')}</svg>`
+    const adjacent = z.links.some((k) => w.zones[k].owner === i)
+    const aid = v.support.find((x) => x.zone === selected && x.from !== i)
+    const allied = (v.o.kind === 'coop' || v.pacts.Alianza > v.round) && p.n === q.n
+    const opponent = z.owner === 1 - i
+    const locked =
+      opponent &&
+      (v.o.kind === 'coop' ||
+        q.n !== p.n ||
+        q.ready ||
+        Object.values(v.pacts).some((n) => n > v.round) ||
+        (z.cap >= 0 && (v.o.kind !== 'duel' || v.o.goal === 'economic' || v.result)))
+    return (
+      map +
+      choice(
+        'Sector',
+        'sector',
+        w.zones.map(
+          (t, k) =>
+            k +
+            1 +
+            ' • ' +
+            t.name +
+            ' • ' +
+            (t.owner === i ? 'Propio' : t.owner === 1 - i ? 'Rival' : t.owner === 2 ? 'IA' : 'Neutral'),
+        ),
+        selected,
+      ) +
+      card(
+        (z.cap >= 0 ? '♛ ' : '') + z.name + ' • ' + owner(z.owner),
+        '<p>' +
+          (z.owner < 0 || z.owner === 2 ? 'Defensa de ' + fmt(z.d) + ' soldados. ' : '') +
+          'Rutas a ' +
+          z.links.map((k) => w.zones[k].name).join(', ') +
+          '.</p>' +
+          (z.owner === i
+            ? btn('Administrar propiedades', 'page', 2)
+            : !adjacent
+              ? '<p>Necesitás un sector vecino.</p>'
+              : locked
+                ? '<p>Territorio protegido.</p>'
+                : form(
+                    'attack',
+                    (aid ? '<p>Participarán también ' + aid.n + ' soldados aliados.</p>' : '') +
+                      amount('Soldados a enviar', 'n', Math.min(p.army, 100)) +
+                      (opponent
+                        ? ''
+                        : '<label><input type="checkbox" name="offer" checked> Ofrecer rendición antes del combate</label>'),
+                    'Enviar tropas',
+                    !mine || p.ready || !p.army || (v.o.clock === 'turn' && v.used),
+                  ) +
+                  (!opponent && allied
+                    ? btn(
+                        'Reservar esas tropas para un ataque aliado',
+                        'support',
+                        '',
+                        !mine || (v.used && v.o.clock === 'turn') || v.support.some((x) => x.from === i),
+                      ) +
+                      '<p>Tu aliado puede usarlas al atacar este sector antes de dos ciclos. Las bajas se reparten y el sector queda a su nombre.</p>'
+                    : '')),
+      )
+    )
+  }
+  function forces(mine) {
+    const { p, e } = v
+    return (
+      card(
+        'Movilización',
+        amount('Soldados', 'units', 10) +
+          row(
+            btn('Reclutar • ' + e.unit + ' c/u', 'recruit', '', !mine),
+            btn('A trabajar', 'work', '', !mine),
+            btn('Retirar', 'recall', '', !mine),
+          ),
+      ) +
+      card(
+        'Defensa automática',
+        choice(
+          'En tu ausencia',
+          'policy',
+          { army: 'Todos los disponibles', all: 'Incluir trabajadores', evacuate: 'Evacuar sin luchar' },
+          p.policy,
+        ) + btn('Guardar defensa', 'policy'),
+      ) +
+      card(
+        '🎖 Academia militar',
+        `<p>${p.course ? p.course.size + ' en curso • ' + (v.o.clock === 'turn' ? 'Ronda ' + p.course.due : date(p.course.due)) : e.size ? e.size + ' soldados por ' + fmt(e.fee) + ' monedas.' : 'Construí una academia y alquilala.'} Un curso dura ${v.o.clock === 'turn' ? 'una ronda' : 'cinco minutos'}.</p>` +
+          row(
+            btn('Iniciar curso', 'train', '', !mine || !!p.course || !e.size),
+            btn(
+              p.auto ? 'Desactivar formación automática' : 'Activar formación automática',
+              'auto',
+              '',
+              !mine,
+            ),
+          ),
+      )
+    )
+  }
+  function estatePanel(mine) {
+    const w = v.world,
+      r = rules(w),
+      z = w.zones[selected]
+    return (
+      choice(
+        'Colonia',
+        'sector',
+        Object.fromEntries(
+          w.zones.flatMap((t, k) =>
+            t.owner === v.i ? [[k, t.name + ' • ' + t.props.length + '/3']] : [],
+          ),
+        ),
+        selected,
+      ) +
+      (z.owner !== v.i
+        ? '<p>Elegí un sector propio.</p>'
+        : z.props
+            .map((b) =>
+              card(
+                props[b.kind][3] + ' ' + props[b.kind][0] + ' • Nivel ' + b.level,
+                '<p>Renta por ciclo • ' +
+                  fmt(rentIncome(b, r)) +
+                  '</p>' +
+                  (b.tenant != null
+                    ? 'Alquiler entre imperios hasta la ronda ' + b.until
+                    : row(
+                        btn(b.rent ? 'Cancelar alquiler' : 'Alquilar', 'rent', b.id, !mine),
+                        btn(
+                          b.level === 3 ? 'Nivel máximo' : 'Mejorar • ' + fmt(upgradePrice(b, r)),
+                          'upgrade',
+                          b.id,
+                          !mine || b.level === 3,
+                        ),
+                        btn('Vender • ' + fmt(Math.floor(b.invested * 0.8)), 'sell', b.id, !mine),
+                      )),
+              ),
+            )
+            .join('') +
+          (z.props.length < 3
+            ? form(
+                'build',
+                choice(
+                  'Nueva propiedad • precio / renta',
+                  'kind',
+                  props.map(
+                    ([label], k) =>
+                      label + ' • ' + fmt(propertyCost(k, r)) + ' / ' + fmt(rentUnit(k, r)),
+                  ),
+                ),
+                'Construir',
+                !mine,
+              )
+            : ''))
+    )
+  }
+  const deals = [
+    'Dinero',
+    'Soldados',
+    'Préstamo',
+    'Territorio',
+    'Propiedad',
+    'Alquiler',
+    'Tregua',
+    'No agresión',
+    'Paz',
+    'Alianza',
+    'Rendición',
+  ]
+  function diplomacy() {
+    const zones = v.world.zones,
+      items = Object.fromEntries(
+        zones.flatMap((z, k) =>
+          z.props.map((b) => [b.id, k + 1 + ' • ' + z.name + ' • ' + props[b.kind][0] + ' N' + b.level]),
+        ),
+      )
+    const options = zones.map((z, k) => k + 1 + ' • ' + z.name)
+    const name = (i) => esc(i === v.i ? v.p.name : v.rival.name)
+    return (
+      v.offers
+        .map((x) =>
+          card(
+            name(x.from) + ' • ' + esc(x.label),
+            '<p>' +
+              esc(x.message) +
+              '</p>' +
+              (x.from === v.i
+                ? btn('Cancelar propuesta', 'cancel', x.id)
+                : row(btn('Aceptar', 'accept', x.id), btn('Rechazar', 'reject', x.id))),
+          ),
+        )
+        .join('') +
+      v.loans
+        .map(
+          (x) =>
+            '<p>Deuda de ' + name(1 - x.from) + ' • ' + fmt(x.amount) + ' • Ronda ' + x.due + '</p>',
+        )
+        .join('') +
+      Object.entries(v.pacts)
+        .filter(([, n]) => n > v.round)
+        .map(([k, n]) => '<p>' + k + ' hasta la ronda ' + n + '</p>')
+        .join('') +
+      form(
+        'propose',
+        '<h3>Nueva propuesta</h3>' +
+          choice('Tipo', 'deal', deals) +
+          `<p id="mpTerms">El otro jugador debe aceptar la transferencia para que se ejecute.</p>
+ <div data-for="3 4 5" hidden>${choice('Operación', 'buy', ['Ofrecer al rival', 'Solicitar al rival'])}</div>
+ <div data-for="3" hidden>${choice('Sector con sus inmuebles', 'zone', options)}</div>
+ <div data-for="4 5" hidden>${choice('Propiedad', 'item', items)}</div>
+ <div data-for="4" hidden>${choice('Destino del comprador', 'dest', options)}</div>
+ <div data-for="0 1 2 3 4 5">${amount('Cantidad o precio total', 'price', 100)}</div>
+ <div data-for="2" hidden>${amount('Interés total (%)', 'interest', 10, 0, 100)}</div>
+ <div data-for="2 5 6 7 8 9" hidden>${amount('Duración en ciclos', 'term', 3, 1, 100)}</div>
+ <label>Mensaje o plan conjunto<input name="message" maxlength="120" placeholder="Opcional"></label>`,
+        'Proponer',
+      ) +
+      '<details><summary>Últimos acuerdos</summary>' +
+      feed(v.log.filter((x) => x.type === 'diplomacy')) +
+      '</details>'
+    )
+  }
+  function objectives(mine) {
+    const labels = {
+      territories: 'Sectores',
+      leases: 'Alquileres de nivel 2 o 3',
+      top: 'De nivel 3',
+      rent: 'Renta local',
+      cash: 'Reserva',
+    }
+    const { p, o, world: w } = v,
+      r = rules(w)
+    return card(
+      wins[o.goal],
+      (o.goal !== 'economic'
+        ? '<p>Controlá ' +
+          (o.kind === 'race'
+            ? 'los 14 sectores fuera de la capital rival'
+            : o.kind === 'coop'
+              ? 'los 15 sectores en conjunto'
+              : 'los 15 sectores o eliminá al rival') +
+          '.</p>'
+        : '') +
+        (o.goal !== 'military'
+          ? '<p>Sostené todas las metas durante ' +
+            (o.clock === 'turn' ? 'tres cierres de ronda' : '15 minutos') +
+            '. Progreso ' +
+            p.streak +
+            '/3.</p>' +
+            Object.entries(v.goals)
+              .map(
+                ([k, [x, y]]) =>
+                  `<p>${labels[k]} • ${fmt(x)} / ${fmt(y)}<progress value="${x}" max="${y}"></progress></p>`,
+              )
+              .join('')
+          : '') +
+        (o.kind !== 'duel' && p.n < 40
+          ? `<p>Transbordador • ${fmt(r.shuttle)} monedas. ${o.kind === 'coop' ? 'Cada aliado compra el suyo y despegan juntos.' : 'Cada imperio viaja por su cuenta.'}</p>` +
+            (p.ship
+              ? btn('Despegar', 'travel', '', !mine)
+              : btn('Comprar transbordador', 'ship', '', !mine || !p.ready || p.money < r.shuttle))
+          : ''),
+    )
+  }
+  function defenses(mine) {
+    return (
+      v.support
+        .map(
+          (a) =>
+            '<p>Apoyo de ' +
+            esc(a.from === v.i ? v.p.name : v.rival.name) +
+            ' • ' +
+            a.n +
+            ' en ' +
+            v.world.zones[a.zone].name +
+            ' hasta la ronda ' +
+            a.until +
+            '</p>',
+        )
+        .join('') +
+      v.pending
+        .map((a) => {
+          const own = a.from === v.i
+          return card(
+            (own ? 'Ofensiva' : '⚠ Defensa') + ' • ' + v.world.zones[a.zone].name,
+            '<p>' +
+              a.n +
+              ' atacantes • ' +
+              (a.due ? 'Vence el ' + date(a.due) : 'Durante el turno del defensor') +
+              '</p>' +
+              (own
+                ? ''
+                : form(
+                    'defend',
+                    `<input type="hidden" name="id" value="${a.id}">` +
+                      amount('Retirar trabajadores para reforzar', 'recall', 0, 0, v.p.work) +
+                      amount('Defensores totales • 0 para evacuar', 'n', v.p.army, 0),
+                    'Resolver defensa',
+                    !mine,
+                  ) + btn('Negociar tregua o rendición', 'page', 3)),
+          )
+        })
+        .join('')
+    )
+  }
+  function board() {
+    if (!v) return '<p>Abriendo partida…</p>'
+    if (!v.world) return invite()
+    const { p, rival: q, o, result: r, world: w } = v,
+      turns = o.clock === 'turn',
+      mine = !turns || v.turn === v.i
+    const end = v.state === 'finished'
+    const identity = (x) =>
+      `<span><b style="background:${x.color}">${x.sigil}</b> ${esc(x.name)}${o.kind !== 'duel' ? ' • ' + x.n + '/40' : ''}</span>`
+    const conclusion = r
+      ? card(
+          r.winner === -1
+            ? 'Empate'
+            : r.winner === 2
+              ? 'Victoria compartida'
+              : r.winner === v.i
+                ? 'Victoria'
+                : 'Derrota',
+          '<p>' +
+            esc(r.reason) +
+            ' • ' +
+            date(r.at) +
+            '</p>' +
+            (v.rematch
+              ? btn('Abrir revancha', 'open', v.rematch)
+              : end
+                ? row(btn('Seguir de común acuerdo', 'continue'), btn('Pedir revancha', 'rematch')) +
+                  Object.entries(v.votes)
+                    .map(
+                      ([i, t]) =>
+                        '<p>' +
+                        esc(+i === v.i ? p.name : q.name) +
+                        (t === 'continue' ? ' quiere continuar.' : ' pide revancha.') +
+                        '</p>',
+                    )
+                    .join('')
+                : '<p>Juego libre • Resultado conservado.</p>' + btn('Pedir revancha', 'rematch')),
+        )
+      : ''
+    return `<small>${wins[o.goal]} • ${clocks[o.clock]}</small>
+ <div class="mpNames">${identity(p)}${identity(q)}</div>
+ <div class="mpStats">${stat('Monedas', fmt(p.money)) + stat('En armas', fmt(p.army)) + stat('Trabajando', fmt(p.work)) + stat('Por ciclo', '+' + fmt(v.e.rate))}</div>
+ <p>${w.name} • ${rules(w).name} • Ronda ${v.round} ${turns ? (mine ? '• Tu turno' : '• Esperá al rival') : '• Ciclos de 5 min'}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
+ ${q.army != null ? '<p>Inteligencia • ' + fmt(q.army) + ' soldados, ' + fmt(q.work) + ' trabajadores y ' + fmt(q.money) + ' monedas.</p>' : ''}
+ ${conclusion}${report}${defenses(mine)}
+ ${
+   end
+     ? timeline()
+     : row(...pages.map((t, k) => btn(t, 'page', k, false, k === panel ? 'mpAccent' : ''))) +
+       [mapPanel, forces, estatePanel, diplomacy, objectives, timeline][panel](mine) +
+       (turns
+         ? btn(
+             'Terminar turno',
+             'end',
+             '',
+             !mine || v.pending.some((a) => a.to === v.i),
+             'wide mpAccent',
+           )
+         : '<p>Saldo confirmado al ' +
+           date(v.at) +
+           '. La producción se acredita también al dar una orden.</p>' +
+           btn('Actualizar saldo', 'refresh'))
+ }`
+  }
+  function drawMP() {
+    if (root.hidden) return
+    const content = !user
+      ? '<p>Usá tu cuenta de Google para acceder a tus partidas desde otro dispositivo. Las campañas individuales siguen en este equipo.</p>' +
+        btn(f ? 'Entrar con Google' : 'Reintentar conexión', f ? 'login' : 'retry', '', '', 'mpAccent')
+      : !allowed
+        ? '<p>Identificador de jugador (UID)</p><code>' +
+          esc(user.uid) +
+          '</code>' +
+          row(btn('Copiar UID', 'uid'), btn('Reintentar', 'retry'))
+        : screen === 'match'
+          ? board()
+          : ['new', 'join'].includes(screen)
+            ? setup(screen === 'join')
+            : lobby()
+    root.innerHTML = `<div class="mpRow">${btn('‹ Campañas', 'exit')}${user && allowed ? btn('Mis duelos', 'lobby') : ''}${user ? btn('Salir de Google', 'logout') : ''}</div>
+ <h2>⚔ ${v ? kinds[v.o.kind] : 'Duelo de imperios'}</h2><div id="mpStatus" role="status"></div>${content}`
+    message(status)
+  }
+  root.addEventListener('change', (e) => {
+    const t = e.target
+    if (t.name === 'sector') {
+      selected = +t.value
+      drawMP()
+    }
+    if (t.name === 'kind' && query('#mpDuel')) {
+      query('#mpDuel').hidden = t.value !== 'duel'
+      query('#mpOdyssey').hidden = t.value === 'duel'
+    }
+    if (t.name === 'clock') {
+      query('#mpDelay').hidden = t.value !== 'delay'
+      query('#mpPace').textContent =
+        t.value === 'turn'
+          ? 'Una acción militar por turno. Producís al cerrar la ronda.'
+          : t.value === 'delay'
+            ? 'La producción es continua. Al vencer el plazo se aplica la defensa automática.'
+            : 'La producción es continua y las batallas se resuelven de inmediato.'
+    }
+    if (t.name === 'deal') {
+      for (const d of root.querySelectorAll('[data-for]'))
+        d.hidden = !d.dataset.for.split(' ').includes(t.value)
+      query('#mpTerms').textContent = [
+        'El otro jugador debe aceptar la transferencia.',
+        'Cedés soldados disponibles.',
+        'Prestás dinero. Al vencer se cobra hasta cubrir la deuda, con el interés acordado.',
+        'El sector cambia de dueño con sus propiedades.',
+        'El comprador recibe el inmueble en el sector de destino.',
+        'El inquilino recibe la renta por el plazo pactado.',
+        'Se anulan ataques pendientes al aceptar.',
+        'Ambos se comprometen a no atacarse.',
+        'Se retiran expediciones y se suspenden hostilidades.',
+        'Comparten inteligencia militar y suspenden hostilidades.',
+        'Si acepta el rival, perdés la partida.',
+      ][+t.value]
+    }
+  })
+  root.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const form = event.target,
+      type = form.dataset.form,
+      d = Object.fromEntries(new FormData(form))
+    let a = { type }
+    if (type === 'create' || type === 'join') {
+      Object.assign(a, { name: d.name, color: d.color, sigil: d.sigil })
+      if (type === 'create')
+        a.o = {
+          kind: d.kind,
+          clock: d.clock,
+          level: +d.level,
+          mode: +d.mode,
+          goal: d.goal,
+          hours: +d.hours,
+          limit: +d.limit,
+          events: !!d.events,
+          ai: !!d.ai,
+        }
+      else a.match = d.code.trim().split('#duelo=').pop().toLowerCase()
+    }
+    if (type === 'attack') Object.assign(a, { zone: selected, n: +d.n, offer: !!d.offer })
+    if (type === 'build') Object.assign(a, { zone: selected, kind: +d.kind })
+    if (type === 'defend') Object.assign(a, { id: +d.id, n: +d.n, recall: +d.recall })
+    if (type === 'propose')
+      Object.assign(a, {
+        kind: deals[+d.deal],
+        buy: [3, 4, 5].includes(+d.deal) && d.buy === '1',
+        price: +d.price,
+        zone: +d.zone,
+        dest: +d.dest,
+        item: +d.item || 0,
+        interest: +d.interest,
+        term: +d.term,
+        message: d.message,
+      })
+    send(a)
+  })
+  root.addEventListener('click', async (event) => {
+    const el = event.target.closest('[data-act]')
+    if (!el || el.disabled) return
+    const { act: type, value } = el.dataset
+    try {
+      switch (type) {
+        case 'exit':
+          return close()
+        case 'retry':
+          return open()
+        case 'login':
+          return await f.signInWithPopup(auth, new f.GoogleAuthProvider())
+        case 'logout':
+          return await f.signOut(auth)
+        case 'open':
+          return openMatch(value)
+        case 'older':
+          return await older()
+        case 'copy':
+        case 'uid':
+        case 'share':
+          if (type === 'share' && navigator.share)
+            return await navigator.share({ title: 'Imperium', url: link() })
+          await navigator.clipboard.writeText(
+            type === 'copy' ? match : type === 'uid' ? user.uid : link(),
+          )
+          return message('Copiado.')
+        case 'lobby':
+        case 'history':
+        case 'join':
+        case 'new':
+          leaveMatch()
+          screen = type
+          status = ''
+          drawMP()
+          return window.scrollTo(0, 0)
+        case 'page':
+          panel = +value
+          report = ''
+          if (panel === 2 && v.world.zones[selected]?.owner !== v.i)
+            selected = Math.max(
+              0,
+              v.world.zones.findIndex((z) => z.owner === v.i),
+            )
+          return drawMP()
+        case 'sector':
+          selected = +value
+          return drawMP()
+        case 'support':
+          return send({ type, zone: selected, n: +query('[data-form=attack] [name=n]').value })
+        case 'policy':
+          return send({ type, policy: query('[name=policy]').value })
+        case 'auto':
+          return send({ type, enabled: !v.p.auto })
+        case 'recruit':
+        case 'recall':
+        case 'work':
+          return send({
+            type: type === 'recall' ? 'work' : type,
+            n: +query('[name=units]').value,
+            recall: type === 'recall',
+          })
+        case 'sell':
+        case 'rent':
+        case 'upgrade':
+          return send({ type, id: +value, zone: selected })
+        case 'accept':
+        case 'reject':
+        case 'cancel':
+          return send({ type, id: +value })
+        default:
+          return send({ type })
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') error(e)
+    }
+  })
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#openDuel')) open()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && v) {
+      absence()
+      drawMP()
+      remember()
+    }
+  })
+  for (const e of ['online', 'offline']) window.addEventListener(e, () => message(status))
+  window.addEventListener('hashchange', () => {
+    if (invitation()) open()
+  })
+  if (invitation()) open()
+})()

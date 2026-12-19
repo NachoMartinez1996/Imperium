@@ -223,7 +223,7 @@ function home(){
     difficultyPicker()+'<button class="primary" id="newWorld" onclick="start()">Nueva campaña · '+modes[mode]+'</button>'
   main.innerHTML='<section id="home"><canvas aria-hidden="true" width="700" height="700"></canvas><div>'+
     '<small>Año 2486　 /　 Individual contra IA</small><h1>Elegí tu campaña</h1>'+
-    '<p>Cada campaña tiene su propio guardado.</p>'+
+    '<p>Cada campaña tiene su propio guardado.</p><button id="openDuel">⚔ Duelo de imperios <small>En línea ›</small></button>'+
     modes.map(card).join('')+'<div class="worldActions">'+actions+'</div></div></section>'
   globe()
 }
@@ -437,7 +437,7 @@ function troops(){
     '<label class="row" for="amount">Cantidad a movilizar<input id="amount" inputmode="numeric" type="text" maxlength="15" value="10" oninput="checkAmount()"></label>'+
     '<div class="propertyButtons"><button id="recall" onclick="transfer(-1)">Retirar</button><button id="assign" onclick="transfer(1)">Asignar</button>'+
     '<button onclick="work(-s.workers)" '+(!s.workers?'disabled':'')+'>Todos en armas</button><button onclick="work(army())" '+(!army()?'disabled':'')+'>Todos a trabajar</button></div>'+
-    '<p id="amountHelp" role="status"></p><article>'+recruitment()+'</article><article id="training">'+trainingInfo()+'</article>'
+    '<p id="amountHelp" role="status"></p><article>'+recruitment()+'</article><button class="wide" onclick="toggleTraining()">'+(s.autoTraining?'Desactivar':'Activar')+' formación automática · cursos de 5 min</button><article id="training">'+trainingInfo()+'</article>'
 }
 function amountValue(){
   const str=$('#amount').value.trim()
@@ -764,8 +764,10 @@ function defend(){
 }
 setInterval(()=>{
  if(!playing||!produces(s)||document.hidden||away)return
- if($('#training')&&s.course&&!$('#training button'))$('#training').innerHTML=trainingInfo()
+ const graduated=s.graduated,course=s.course
  settle()
+ if(s.autoTraining&&(graduated!==s.graduated||course!==s.course)){sync();return}
+ if($('#training')&&s.course&&!$('#training button'))$('#training').innerHTML=trainingInfo()
  $('.stats b').textContent=fmt(s.money)
  fitStats()
  if(!awards.finance&&s.money>=50000)unlock(s)

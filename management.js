@@ -86,6 +86,7 @@ function trainingInfo(){
   }
   const level=academyLevel()
   if(!level)return '<p>Alquilá una academia militar para formar soldados con un 20 % de descuento.</p>'
+  if(s.autoTraining)return "<p>La formación automática comenzará cuando haya saldo suficiente.</p>"
   const size=level*100,price=size*rules().unit*.8
   return '<h3>🎖️ Academia militar</h3><p>Un curso a la vez. Dura cinco minutos, incluso sin conexión. Incorporá a los egresados cuando quieras.</p>'+
     '<button class="wide" onclick="train()">Formar '+soldiers(size)+' · '+fmt(price)+' monedas</button>'
@@ -94,13 +95,13 @@ function train(){
   if(!playing||s.end||s.course)return
   const size=100*academyLevel()
   const price=size*rules().unit*.8
-  if(!size||!spend(price))return
+  if(!size||s.autoTraining||!spend(price))return
   s.stats.onTroops+=price
   s.course={size,until:Date.now()+300000}
   sync();announce('recruit','Curso iniciado. '+soldiers(size)+' en formación.')
 }
 function collectTroops(){
-  if(!playing||s.end||!s.course||Date.now()<s.course.until)return
+  if(!playing||s.end||s.autoTraining||!s.course||Date.now()<s.course.until)return
   settle()
   const n=s.course.size
   delete s.course
@@ -119,11 +120,11 @@ function returnToGame(){
   if(refreshSlot(mode)){changedElsewhere(mode);return}
   const now=Math.max(Date.now(),s.last),from=s.last,elapsed=now-from
   const before=new Set(Object.keys(awards))
-  const r=revenue()
+  const r=revenue(),previous=s.graduated||0
   settle(now)
   unlock(s,false)
   const earned=marks.filter(([id])=>awards[id]&&!before.has(id)).map(([id])=>id)
-  const soldiersReady=s.course&&from<s.course.until&&now>=s.course.until?s.course.size:0
+  const soldiersReady=s.autoTraining?(s.graduated||0)-previous:s.course&&from<s.course.until&&now>=s.course.until?s.course.size:0
   if(elapsed>=1000||soldiersReady||earned.length){
     s.activity={from,to:now,base:r.base,work:r.work,rents:r.rents,earned,soldiersReady,attack:!!s.invasion}
   }
@@ -149,4 +150,46 @@ function revealActivity(){
   const a=s.activity
   panel.open=Date.now()-a.to<1000&&(a.to-a.from>=30000||a.earned.length>0||a.soldiersReady>0)
   if(panel.open&&radio.reports()&&!document.querySelector('dialog[open]'))radio.read?.(panel)
+}
+
+// Los intervalos se calculan en bloque para no recorrer años de cursos al volver.
+// Un curso necesita tanto el fin del anterior como el saldo para adelantar su precio.
+function automaticCourses(from,now,rate){
+  if(!s.autoTraining||s.end)return
+  let first=from,graduates=0
+  if(s.course){
+    if(s.course.until>now)return
+    first=Math.max(first,s.course.until)
+    graduates=s.course.size
+    delete s.course
+  }
+  const size=100*academyLevel(),cost=80*academyLevel()*rules().unit,period=300000
+  if(size&&s.money>=cost){
+    const startFunds=s.money-rate*(now-first)/60000
+    const affordable=k=>first+Math.ceil(Math.max(0,k*cost-startFunds)*60000/rate)
+    const start=k=>Math.max(affordable(1)+(k-1)*period,affordable(k))
+    let lo=0,hi=1+Math.floor((now-first)/period)
+    while(lo<hi){
+      const mid=Math.ceil((lo+hi)/2)
+      if(start(mid)<=now&&mid*cost<=s.money)lo=mid
+      else hi=mid-1
+    }
+    if(lo){
+      s.money-=cost*lo;s.stats.onTroops+=cost*lo
+      const until=start(lo)+period
+      if(until>now)s.course={size,until}
+      graduates+=(lo-(until>now?1:0))*size
+    }
+  }
+  if(graduates){
+    s.total+=graduates;s.stats.recruits+=graduates;s.graduated=(s.graduated||0)+graduates
+    mobilize()
+  }
+}
+function toggleTraining(){
+  if(!playing||s.end)return
+  settle()
+  s.autoTraining=!s.autoTraining
+  if(s.autoTraining)automaticCourses(s.last,s.last,rate())
+  sync()
 }

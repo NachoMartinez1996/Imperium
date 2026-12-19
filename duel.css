@@ -1,0 +1,212 @@
+#openDuel,
+#duel .mpAccent {
+  background: var(--glow);
+  border: 1px solid var(--a);
+  color: var(--a);
+  font-weight: 700;
+}
+#openDuel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin: 10px 0 14px;
+  gap: 6px;
+}
+#openDuel small {
+  font-size: 10px;
+  color: var(--a);
+}
+#duel {
+  width: min(100% - 24px, 760px);
+  margin: 14px auto;
+  padding-bottom: 32px;
+  overflow-wrap: anywhere;
+}
+#duel h2 {
+  font-size: clamp(1.25rem, 5vw, 1.85rem);
+  margin: 18px 0;
+}
+#duel h3 {
+  font-size: 17px;
+  margin: 4px 0 10px;
+}
+#duel :is(article, form, details) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 14px;
+  margin: 12px 0;
+}
+#duel :is(button, summary) {
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+}
+#duel summary {
+  display: flex;
+  align-items: center;
+  color: var(--a);
+}
+#duel summary:before {
+  content: '＋ ';
+  margin-right: 6px;
+}
+#duel details[open] > summary:before {
+  content: '− ';
+}
+#duel button:disabled {
+  cursor: not-allowed;
+}
+#duel label {
+  display: block;
+  margin: 12px 0;
+  color: var(--sub);
+  min-width: 0;
+}
+#duel :is(select, input:not([type='checkbox'])) {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  height: 46px;
+  margin-top: 6px;
+  padding: 8px;
+  font-size: 16px;
+}
+#duel .mpRow {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+#duel .mpRow > * {
+  flex: 1 1 105px;
+  min-width: 0;
+  margin: 0;
+}
+#duel .mpStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 6px;
+}
+.mpStats div {
+  padding: 11px 9px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#duel small {
+  display: block;
+  letter-spacing: 0.7px;
+  font-size: 11px;
+  color: var(--sub);
+  margin-bottom: 5px;
+}
+#duel .mpStats b {
+  color: var(--gold);
+  font-size: 18px;
+}
+#duel .mpNames {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0;
+}
+.mpNames b {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: white;
+  text-shadow: 0 1px 3px black;
+}
+.mpMap {
+  width: 100%;
+  display: block;
+  background: #071428;
+  border-radius: 14px;
+}
+.mpMap [data-act] {
+  cursor: pointer;
+}
+.mpEvent {
+  border-left: 2px solid var(--b);
+  padding: 5px 12px;
+}
+.mpQR svg {
+  width: min(220px, 100%);
+  height: auto;
+  display: block;
+  margin: 12px auto;
+  background: white;
+}
+#duel progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--a);
+}
+#mpStatus:not(:empty) {
+  position: sticky;
+  top: 6px;
+  z-index: 2;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 14px;
+  color: var(--a);
+  margin: 10px 0;
+  padding: 10px;
+}
+.multiplayer #status,
+.multiplayer #trophies,
+.multiplayer #help {
+  display: none;
+}
+.multiplayer .connection:after {
+  content: 'Firebase · Duelos en línea';
+}
+#duel .mpStats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#duel .mpStats div {
+  background: linear-gradient(140deg, var(--glow), var(--panel) 80%);
+}
+#duel .mpStats b {
+  font-variant-numeric: tabular-nums;
+}
+#duel .mpNames span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#duel .mpNames b {
+  width: 30px;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+#duel .mpMap {
+  border: 1px solid var(--line);
+}
+@media (max-width: 560px) {
+  #duel .mpStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #duel .mpStats div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  #duel .mpStats small {
+    margin-bottom: 0;
+    letter-spacing: 0;
+  }
+  #duel .mpRow > * {
+    flex-basis: 90px;
+    padding: 8px 5px;
+  }
+  #duel .mpRow button {
+    font-size: 13px;
+  }
+}

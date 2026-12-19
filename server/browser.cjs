@@ -1,0 +1,158 @@
+// Navegadores independientes, SDK real contra el emulador y dos identidades simuladas.
+const { chromium } = require('playwright-core')
+const { buildSync } = require('esbuild')
+const http = require('node:http'),
+  fs = require('node:fs'),
+  assert = require('node:assert/strict')
+const { initializeApp } = require('firebase-admin/app')
+const { getFirestore } = require('firebase-admin/firestore')
+const { service } = require('./worker.cjs')
+assert.match(process.env.FIRESTORE_EMULATOR_HOST || '', /^127\.0\.0\.1:8080$/)
+const sdk = buildSync({
+  stdin: {
+    contents: `
+ import {getFirestore as read,connectFirestoreEmulator} from 'firebase/firestore'
+ export * from 'firebase/firestore'
+ export function getFirestore(app){
+ const db=read(app)
+ connectFirestoreEmulator(db,'127.0.0.1',8080,{mockUserToken:{sub:window.person,email_verified:true,firebase:{sign_in_provider:'google.com'}}})
+ return db}
+ import {initializeApp as init} from 'firebase/app'
+ export function initializeApp(){return init({projectId:'demo-imperium',apiKey:'demo'})}
+ export function getAuth(){return {}}
+ export function onAuthStateChanged(a,fn){fn({uid:window.person});return ()=>{}}
+ `,
+    resolveDir: __dirname,
+  },
+  bundle: true,
+  format: 'esm',
+  write: false,
+}).outputFiles[0].text
+const server = http.createServer((req, res) => {
+  const file = req.url === '/' ? 'index.html' : req.url.slice(1).split('?')[0]
+  if (!/^[\w.-]+$/.test(file) || !fs.existsSync(__dirname + '/../' + file)) {
+    res.writeHead(404)
+    return res.end()
+  }
+  res.writeHead(200, {
+    'content-type': file.endsWith('js')
+      ? 'application/javascript'
+      : file.endsWith('css')
+        ? 'text/css'
+        : 'text/html; charset=utf-8',
+  })
+  res.end(fs.readFileSync(__dirname + '/../' + file))
+})
+async function run() {
+  const db = getFirestore(initializeApp({ projectId: 'demo-imperium' }))
+  const names = ['mobileA', 'mobileB']
+  for (const id of names) await db.doc('mpAccess/' + id).set({ enabled: true })
+  const stop = service(db).start()
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const url = 'http://127.0.0.1:' + server.address().port + '/'
+  const b = await chromium.launch({ executablePath: process.env.IMPERIUM_CHROME })
+  const pages = [],
+    errors = []
+  try {
+    for (const [i, name] of names.entries()) {
+      const p = await b.newPage({
+        viewport: { width: i ? 320 : 390, height: 800 },
+        serviceWorkers: 'block',
+      })
+      p.setDefaultTimeout(8500)
+      p.on('pageerror', (e) => errors.push(e.message))
+      await p.addInitScript((x) => (window.person = x), name)
+      await p.route('https://www.gstatic.com/firebasejs/13.5.1/**', (route) =>
+        route.fulfill({
+          body: route.request().url().endsWith('firebase-app.js') ? sdk : 'export {}',
+          contentType: 'application/javascript',
+          headers: { 'access-control-allow-origin': '*' },
+        }),
+      )
+      pages.push(p)
+    }
+    const [a, c] = pages
+    await a.goto(url)
+    await a.click('#openDuel')
+    await a.click('[data-act="new"]')
+    await a.fill('#duel [name=name]', 'Norte')
+    await a.click('#duel form button')
+    const link = await a.inputValue('#duel [readonly]')
+    assert.match(link, /#duelo=[a-f0-9]{24}$/)
+    assert.equal(await a.locator('.mpQR svg').count(), 1)
+    await c.goto(link)
+    await c.fill('#duel [name=name]', 'Sur')
+    await c.click('#duel form button')
+    for (const p of pages) {
+      await p.waitForSelector('.mpMap')
+      if (process.env.MP_SCREEN)
+        await p.screenshot({ path: process.env.MP_SCREEN + pages.indexOf(p) + '.png', fullPage: true })
+      for (let n = 0; n < 6; n++) {
+        await p.click('[data-act="page"][data-value="' + n + '"]')
+        assert.ok(
+          await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          'Desborde en panel ' + n,
+        )
+      }
+    }
+    const page = (p, n) => p.click('[data-act="page"][data-value="' + n + '"]')
+    await page(a, 3)
+    await page(c, 3)
+    await a.click('[data-form=propose] button')
+    await c.click('[data-act=accept]')
+    await a.waitForFunction(() => document.querySelector('.mpStats b').textContent === '700')
+    await a.waitForTimeout(450)
+    await a.click('[data-act=end]')
+    await c.waitForSelector('[data-act=end]:enabled')
+    await page(c, 1)
+    await c.fill('[name=units]', '5')
+    await c.waitForTimeout(450)
+    await c.click('[data-act=recruit]')
+    await c.waitForFunction(() => document.querySelectorAll('.mpStats b')[1].textContent === '105')
+    await c.reload()
+    await c.click('#openDuel')
+    await c.click('[data-act=open]')
+    await c.waitForSelector('.mpMap')
+    assert.equal(await c.locator('.mpStats b').nth(1).textContent(), '105')
+    await c.click('[data-act=exit]')
+    await c.evaluate(() => {
+      window.clock = Date.now()
+      Date.now = () => clock
+      mode = 0
+      newLevel = 1
+      fresh()
+      dialog.close()
+      sel = 0
+      tab = 2
+      draw()
+      s.money = 40000
+      buy(17)
+      rent(0)
+      toggleTraining()
+      home()
+      clock += 900000
+      resume()
+    })
+    assert.deepEqual(
+      await c.evaluate(() => [s.total, s.graduated, s.course.size, s.activity.soldiersReady]),
+      [400, 300, 100, 300],
+    )
+    assert.deepEqual(errors, [])
+    console.log(
+      'OK • Dos celulares simulados, invitación, QR, transferencia, turnos, reclutamiento, recarga y academia local',
+    )
+  } catch (e) {
+    console.error(errors)
+    for (const p of pages) console.error((await p.locator('#duel').innerText()).slice(0, 550))
+    throw e
+  } finally {
+    stop()
+    await b.close()
+    server.close()
+    await db.terminate()
+  }
+}
+run().catch((e) => {
+  console.error(e)
+  process.exit(1)
+})

@@ -1,3 +1,25 @@
+# Imperium 2.0.0 · Seguimiento del 19 de diciembre de 2026
+
+## Cambios
+
+- Duelo privado y dos Odiseas en línea. Las órdenes se procesan en Node.js con Firebase Admin y transacciones de Firestore. La guía de configuración está en [MULTIJUGADOR.md](MULTIJUGADOR.md).
+- El juego individual conserva sus cuatro claves de guardado, las copias de formato 2 y sus 21 logros. Se agregó el campo opcional de formación automática.
+- La PWA incluye los estilos, controles y generador QR. El SDK web 13.5.1 se carga al abrir el modo en línea. Las campañas locales no dependen de Google.
+
+## Verificación local
+
+- Pasaron 16 pruebas del motor, incluida la progresión con objetivos preparados de los 40 mundos en ambas variantes, los plazos, las transferencias y los refuerzos conjuntos.
+- Las pruebas con el emulador de Firestore verificaron permisos, concurrencia, rechazos de órdenes repetidas, vencimiento autónomo y revancha. Dos navegadores móviles con identidades simuladas completaron una invitación, transferencia, cambio de turno, contratación y recarga.
+- Pasaron la suite individual, el salto de 1.6 a 2.0 con cuatro campañas, la reapertura offline y la reparación de caché.
+
+## Pendiente en el entorno real
+
+- Publicar las reglas en el proyecto exclusivo de Imperium, autorizar las cuentas, ejecutar el árbitro y verificar Google desde dos teléfonos. No se habilitó facturación.
+- Medir cuotas, latencia y equilibrio en partidas largas. La escala objetivo inicial es un grupo privado. La notificación es interna, sin avisos push.
+- Las campañas individuales y los logros individuales siguen en cada dispositivo. En las Odiseas en línea, los mundos previos conservan la contribución económica fijada al partir.
+
+---
+
 # Imperium 1.6.0 · Seguimiento del 19 de diciembre de 2026
 
 ## Cambios y compatibilidad

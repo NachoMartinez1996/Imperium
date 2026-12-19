@@ -234,7 +234,7 @@ window.imperiumRadio = (() => {
       for(const child of el.childNodes)collect(child)
     }
     if(node===document.body){
-      for(const el of document.querySelectorAll('main,#notice,#welcome,#updateBanner,header,#quick,footer'))collect(el)
+      for(const el of document.querySelectorAll('main,#duel,#notice,#welcome,#updateBanner,header,#quick,footer'))collect(el)
     }else collect(node)
     const chunks=[]
     for(const part of parts){

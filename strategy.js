@@ -97,7 +97,8 @@ function settle(now=Date.now()){
   if(!s||!produces(s))return
   const elapsed=now-s.last
   if(elapsed<=0)return
-  const r=revenue(),gain=accrue(s,now,r.base+r.work,r.rents)
+  const from=s.last,r=revenue(),gain=accrue(s,now,r.base+r.work,r.rents)
+  automaticCourses(from,now,r.base+r.work+r.rents)
   return gain
 }
 const emptyStats=()=>({recruits:0,losses:0,enemyLosses:0,attacks:0,won:0,defenses:0,repelled:0,treaties:0,joined:0,
