@@ -1,4 +1,21 @@
-# Imperium 2.0.0 · Seguimiento del 19 de diciembre de 2026
+# Imperium 2.1.0 · Seguimiento del 19 de diciembre de 2026
+
+## Cambios y verificación
+
+- Perfiles por cuenta de Google, migración con copia local, sincronización de las cuatro campañas y preferencias, revisiones, elección de conflictos y recuperación. Se mantiene el perfil local sin conexión.
+- 44 logros en siete categorías. Los resúmenes del árbitro aportan el progreso en línea y recuperan los premios de 2.0. Los datos individuales no se usan para decidir resultados en línea.
+- Turnos asincrónicos predeterminados, plazo por turno opcional, avisos dentro del juego y envío opcional por FCM. Se conserva el tiempo real con y sin defensa diferida.
+- Pasaron las 20 pruebas del motor y de los logros, las pruebas de reglas y concurrencia, y los ensayos en Chromium con usuarios simulados. Se probaron ambas resoluciones de conflictos, la descarga de una copia, el cierre de sesión y la cola de avisos con envío simulado.
+- Se comprobó el paso de 2.0 a 2.1 conservando las cuatro campañas, la reparación de caché, la reapertura de un perfil vinculado sin internet y las campañas individuales con reloj simulado.
+
+## Pendiente en producción
+
+- Publicar las reglas, actualizar el árbitro y probar con cuentas reales según [MULTIJUGADOR.md](MULTIJUGADOR.md). Para los avisos externos, configurar la clave pública y comprobar la entrega en cada plataforma.
+- Medir las cuotas de Firestore con actividad real, latencia, consumo de almacenamiento y equilibrio. Probar voces y suspensión en teléfonos reales.
+
+---
+
+# Archivo de Imperium 2.0.0 · Sustituido por 2.1.0
 
 ## Cambios
 

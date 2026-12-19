@@ -20,7 +20,8 @@ const sdk = buildSync({
  import {initializeApp as init} from 'firebase/app'
  export function initializeApp(){return init({projectId:'demo-imperium',apiKey:'demo'})}
  export function getAuth(){return {}}
- export function onAuthStateChanged(a,fn){fn({uid:window.person});return ()=>{}}
+ export function signOut(a){a.cb(null)}
+ export function onAuthStateChanged(a,fn){a.cb=fn;fn({uid:window.person});return ()=>{}}
  `,
     resolveDir: __dirname,
   },
@@ -46,7 +47,7 @@ const server = http.createServer((req, res) => {
 async function run() {
   const db = getFirestore(initializeApp({ projectId: 'demo-imperium' }))
   const names = ['mobileA', 'mobileB']
-  for (const id of names) await db.doc('mpAccess/' + id).set({ enabled: true })
+
   const stop = service(db).start()
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const url = 'http://127.0.0.1:' + server.address().port + '/'
@@ -54,6 +55,7 @@ async function run() {
   const pages = [],
     errors = []
   try {
+    await require('./sync-test.cjs')({ browser: b, db, url, sdk, errors })
     for (const [i, name] of names.entries()) {
       const p = await b.newPage({
         viewport: { width: i ? 320 : 390, height: 800 },
@@ -75,6 +77,7 @@ async function run() {
     await a.goto(url)
     await a.click('#openDuel')
     await a.click('[data-act="new"]')
+    assert.equal(await a.inputValue('#duel [name=clock]'), 'turn')
     await a.fill('#duel [name=name]', 'Norte')
     await a.click('#duel form button')
     const link = await a.inputValue('#duel [readonly]')
@@ -104,6 +107,16 @@ async function run() {
     await a.waitForTimeout(450)
     await a.click('[data-act=end]')
     await c.waitForSelector('[data-act=end]:enabled')
+    await c.waitForSelector('#turnAlert:visible')
+    await c.waitForFunction(
+      () => accountHonors && JSON.parse(vault.getItem('imperium.verifiedCache')).pledge?.at,
+    )
+    assert.match(await c.locator('.turnCard').innerText(), /Tu turno/)
+    await page(c, 5)
+    await c.click('[data-act=honors]')
+    await c.selectOption('#honorCategory', 'Diplomacia')
+    assert.match(await c.locator('#honorList').innerText(), /En línea · Validado/i)
+    await c.evaluate(() => dialog.close())
     await page(c, 1)
     await c.fill('[name=units]', '5')
     await c.waitForTimeout(450)

@@ -4,7 +4,7 @@
 
 Año 2486. En el puerto de Rosario, una boya repite la señal de tu hermana Vera, desaparecida hace doce años. Te llaman Faro. Tenés cien soldados, 800 monedas y una ruta bloqueada por Custodia, la inteligencia que controla los puertos. Tu expedición empieza a orillas del Paraná.
 
-Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" para jugar desde dos dispositivos. El modo en línea requiere configurar el árbitro y las cuentas con la [guía del multijugador](MULTIJUGADOR.md). Para instalarlo en Android, abrí el enlace en Chrome y tocá "Instalar Imperium". En iPhone o iPad, abrilo en Safari y elegí Compartir y "Agregar a inicio". El pie de página informa si están disponibles los archivos para jugar sin conexión.
+Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" para jugar desde dos dispositivos. Para sincronizar campañas, entrá con Google. Para los duelos también hace falta el árbitro. Consultá la [guía de configuración](MULTIJUGADOR.md). La modalidad recomendada espera el turno del rival sin exigir que estén conectados a la vez. Para instalarlo en Android, abrí el enlace en Chrome y tocá "Instalar Imperium". En iPhone o iPad, abrilo en Safari y elegí Compartir y "Agregar a inicio". El pie de página informa si están disponibles los archivos para jugar sin conexión.
 
 ## Campañas individuales
 
@@ -92,9 +92,9 @@ Cada campaña conserva su último resumen de ausencia desde un segundo. Se abre 
 
 ## Logros, estadísticas y copias
 
-Los 21 logros se conservan en el dispositivo aunque reinicies una campaña. Las estadísticas muestran combates, bajas, rendiciones, defensas, producción, gastos, alquileres y ventas. Las partidas de versiones anteriores conservan los turnos y las inversiones ya realizadas. Una Odisea antigua pasa a la dificultad de su mundo y mantiene el mapa actual. Los viajes ya hechos quedan saldados. Si completaste una ruta anterior de 10, 20 o 30 mundos, podés continuar desde esa victoria.
+El catálogo conserva los 21 logros individuales originales y reúne 44 desafíos por categoría. Los 24 generales admiten progreso individual y en línea cuando corresponde. El árbitro valida los 20 exclusivos en línea. El historial individual registra hasta 250 movimientos recientes por campaña, además de la bitácora y las estadísticas. Las estadísticas muestran combates, bajas, rendiciones, defensas, producción, gastos, alquileres y ventas. Las partidas de versiones anteriores conservan los turnos y las inversiones ya realizadas. Una Odisea antigua pasa a la dificultad de su mundo y mantiene el mapa actual. Los viajes ya hechos quedan saldados. Si completaste una ruta anterior de 10, 20 o 30 mundos, podés continuar desde esa victoria.
 
-En "Ajustes" podés descargar las partidas y los logros en un archivo JSON. Para restaurar, importá la copia y elegí las campañas. Se admiten las copias de las versiones 1.4, 1.5 y 1.6. Se valida el archivo completo, se combinan los logros y se guarda una copia previa local. Las campañas no seleccionadas quedan intactas. Los guardados individuales siguen siendo locales e independientes de las cuentas de los duelos. Borrar los datos del sitio elimina las partidas y copias locales. Guardá el archivo descargado en otro lugar.
+En "Ajustes" podés descargar las campañas y los 21 logros del formato clásico en un archivo JSON. Para restaurar, importá la copia y elegí las campañas. Se admiten las copias de las versiones 1.4, 1.5 y 1.6. Se valida el archivo completo, se combinan los logros y se guarda una copia previa local. Las campañas no seleccionadas quedan intactas. Al vincular el perfil, los guardados individuales se sincronizan automáticamente. Si dos equipos avanzaron por separado, elegí desde el botón de la nube y descargá la otra versión desde las copias de conflictos. Borrar los datos del sitio elimina las partidas y copias locales. Guardá el archivo descargado en otro lugar.
 
 ## Aplicación y audio
 

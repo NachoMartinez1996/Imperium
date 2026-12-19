@@ -1,14 +1,4 @@
-// Se carga el SDK únicamente cuando se abre el multijugador.
 ;(() => {
-  const config = {
-    apiKey: 'AIzaSyDNZTonSNli4H-HAT-Z9SPxcPxoFcVb1s4',
-    authDomain: 'museofamiliar.firebaseapp.com',
-    projectId: 'museofamiliar',
-    storageBucket: 'museofamiliar.firebasestorage.app',
-    messagingSenderId: '911704137767',
-    appId: '1:911704137767:web:a5fe23978db2bc81c32e02',
-    measurementId: 'G-1G3C27RKS5',
-  }
   const root = $('#duel'),
     query = (s) => root.querySelector(s)
   const esc = (x) =>
@@ -21,7 +11,11 @@
   const date = (n) =>
     new Date(n).toLocaleString('es-AR', { hour12: false, dateStyle: 'short', timeStyle: 'short' })
   const kinds = { duel: 'Duelo de imperios', race: 'Odisea competitiva', coop: 'Odisea cooperativa' }
-  const clocks = { turn: 'Por turnos', live: 'Tiempo real', delay: 'Tiempo real con defensa' }
+  const clocks = {
+    turn: 'Por turnos · Recomendado',
+    live: 'Tiempo real',
+    delay: 'Tiempo real con defensa',
+  }
   const wins = { both: 'Militar o económica', military: 'Militar', economic: 'Económica' }
   const pages = ['Territorios', 'Ejército', 'Propiedades', 'Diplomacia', 'Objetivos', 'Informes']
   const invitation = () => location.hash.match(/^#duelo=([a-f0-9]{24})$/)?.[1] || ''
@@ -65,8 +59,7 @@
     archive = [],
     cursor,
     more = true,
-    report = '',
-    boot
+    report = ''
   function message(text) {
     status = text
     if (query('#mpStatus'))
@@ -75,7 +68,7 @@
   function error(e) {
     message(
       e.code === 'permission-denied'
-        ? 'Acceso pendiente. Pedile al administrador que habilite tu UID y tocá Reintentar.'
+        ? 'No se pudo acceder al multijugador. Revisá las reglas o el estado de la cuenta.'
         : e.code === 'auth/popup-closed-by-user'
           ? 'Se cerró el acceso con Google.'
           : 'No se pudo conectar. Revisá la conexión e intentá otra vez. ' + (e.code || ''),
@@ -164,21 +157,11 @@
     message('Conectando con Firebase…')
     drawMP()
     try {
-      const url = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-'
-      boot ??= Promise.all(['app', 'auth', 'firestore'].map((k) => import(url + k + '.js'))).then(
-        (parts) => {
-          f = Object.assign({}, ...parts)
-          const app = f.initializeApp(config, 'imperium')
-          auth = f.getAuth(app)
-          db = f.getFirestore(app)
-        },
-      )
-      await boot
+      ;({ f, auth, db } = await imperiumCloud.connect())
       if (root.hidden) return
       authOff?.()
       authOff = f.onAuthStateChanged(auth, identify, error)
     } catch (e) {
-      boot = null
       drawMP()
       error(e)
     }
@@ -295,7 +278,7 @@
             .map((x) =>
               card(
                 esc(x.name) + (x.rival ? ' / ' + esc(x.rival) : ''),
-                `<small>${kinds[x.kind]} • ${clocks[x.clock]}</small><p>${x.state === 'waiting' ? 'Esperando invitado' : history ? (x.winner === -1 ? 'Empate' : x.winner === x.i || x.winner === 2 ? 'Victoria' : 'Derrota') + ' • ' + esc(x.result) : 'Ronda ' + x.round + (x.clock === 'turn' ? (x.turn ? ' • Tu turno' : ' • Turno rival') : '')} • ${date(x.at)}</p>` +
+                `<small>${kinds[x.kind]} • ${clocks[x.clock]}</small><p>${x.state === 'waiting' ? 'Esperando invitado' : history ? (x.winner === -1 ? 'Empate' : x.winner === x.i || x.winner === 2 ? 'Victoria' : 'Derrota') + ' • ' + esc(x.result) : 'Ronda ' + x.round + (x.clock === 'turn' ? (x.turn ? ' • Tu turno' : ' • Turno de ' + esc(x.rival)) : '')} • ${date(x.at)}</p>` +
                   btn(
                     x.state === 'waiting' ? 'Invitar' : history ? 'Ver resultado' : 'Continuar',
                     'open',
@@ -332,8 +315,9 @@
                 1,
               ),
             )}<label><input type="checkbox" name="ai"> Incluir a Custodia (IA)</label></div><p id="mpOdyssey" hidden>40 mundos desde la Tierra. La IA está activa y la dificultad cambia cada diez mundos.</p>` +
-            choice('Ritmo de juego', 'clock', clocks) +
-            `<div id="mpDelay" hidden>${amount('Horas para defender', 'hours', 8, 1, 72)}</div><p id="mpPace">Una acción militar por turno. Los dos imperios producen al cerrar cada ronda.</p>` +
+            choice('Ritmo de juego', 'clock', clocks, 'turn') +
+            `<div id="mpTurnTime">${amount('Horas por turno • 0 para esperar sin límite', 'turnHours', 0, 0, 720)}<p>Si vence el plazo de un turno, pierde quien debía jugar. En cooperación termina sin victoria.</p></div>` +
+            `<div id="mpDelay" hidden>${amount('Horas para defender', 'hours', 8, 1, 72)}</div><p id="mpPace">Jugá cuando puedas. El otro jugador puede estar desconectado. La ronda avanza solo cuando ambos terminan su turno.</p>` +
             amount('Duración en horas • 0 para jugar sin límite', 'limit', 0, 0, 8760) +
             choice('Victoria', 'goal', wins) +
             '<label><input type="checkbox" name="events" checked> Cartas de la Providencia</label>'),
@@ -379,8 +363,11 @@
         '<div class="mpStats">' +
           stats(v.p.stats) +
           '</div><p>🏅 ' +
-          (v.p.awards.join(' • ') || 'Sin logros todavía') +
-          '</p>',
+          (accountHonors.earnedTitles(v.p.honors).join(' • ') ||
+            v.p.awards.join(' • ') ||
+            'Sin logros todavía') +
+          '</p>' +
+          btn('Ver logros de la cuenta', 'honors'),
       ) +
       (result
         ? card('Rival al cierre', '<div class="mpStats">' + stats(result.stats[1 - v.i]) + '</div>')
@@ -771,7 +758,8 @@
     return `<small>${wins[o.goal]} • ${clocks[o.clock]}</small>
  <div class="mpNames">${identity(p)}${identity(q)}</div>
  <div class="mpStats">${stat('Monedas', fmt(p.money)) + stat('En armas', fmt(p.army)) + stat('Trabajando', fmt(p.work)) + stat('Por ciclo', '+' + fmt(v.e.rate))}</div>
- <p>${w.name} • ${rules(w).name} • Ronda ${v.round} ${turns ? (mine ? '• Tu turno' : '• Esperá al rival') : '• Ciclos de 5 min'}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
+ <p>${w.name} • ${rules(w).name} • Ronda ${v.round} ${!turns ? '• Ciclos de 5 min' : ''}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
+ ${turns && !end ? `<div class="turnCard" role="status"><b>${mine ? 'Tu turno · ' + esc(p.name) : 'Turno de ' + esc(q.name)}</b><br>${v.turnEnd ? 'Vence el ' + date(v.turnEnd) : 'Sin límite por turno'}${mine && v.used ? ' · Acción militar utilizada' : ''}</div>` : ''}
  ${q.army != null ? '<p>Inteligencia • ' + fmt(q.army) + ' soldados, ' + fmt(q.work) + ' trabajadores y ' + fmt(q.money) + ' monedas.</p>' : ''}
  ${conclusion}${report}${defenses(mine)}
  ${
@@ -796,13 +784,10 @@
   function drawMP() {
     if (root.hidden) return
     const content = !user
-      ? '<p>Usá tu cuenta de Google para acceder a tus partidas desde otro dispositivo. Las campañas individuales siguen en este equipo.</p>' +
+      ? '<p>Usá tu cuenta de Google para acceder a tus partidas desde otro dispositivo. También se sincronizan las campañas individuales.</p>' +
         btn(f ? 'Entrar con Google' : 'Reintentar conexión', f ? 'login' : 'retry', '', '', 'mpAccent')
       : !allowed
-        ? '<p>Identificador de jugador (UID)</p><code>' +
-          esc(user.uid) +
-          '</code>' +
-          row(btn('Copiar UID', 'uid'), btn('Reintentar', 'retry'))
+        ? '<p>Comprobando el acceso con Google…</p>' + btn('Reintentar', 'retry')
         : screen === 'match'
           ? board()
           : ['new', 'join'].includes(screen)
@@ -823,6 +808,7 @@
       query('#mpOdyssey').hidden = t.value === 'duel'
     }
     if (t.name === 'clock') {
+      query('#mpTurnTime').hidden = t.value !== 'turn'
       query('#mpDelay').hidden = t.value !== 'delay'
       query('#mpPace').textContent =
         t.value === 'turn'
@@ -861,6 +847,7 @@
         a.o = {
           kind: d.kind,
           clock: d.clock,
+          turnHours: d.clock === 'turn' ? +d.turnHours : 0,
           level: +d.level,
           mode: +d.mode,
           goal: d.goal,
@@ -899,21 +886,21 @@
         case 'retry':
           return open()
         case 'login':
-          return await f.signInWithPopup(auth, new f.GoogleAuthProvider())
+          return await imperiumCloud.login()
         case 'logout':
-          return await f.signOut(auth)
+          return await imperiumCloud.logout()
         case 'open':
           return openMatch(value)
+        case 'honors':
+          return showAwards()
         case 'older':
           return await older()
         case 'copy':
-        case 'uid':
+
         case 'share':
           if (type === 'share' && navigator.share)
             return await navigator.share({ title: 'Imperium', url: link() })
-          await navigator.clipboard.writeText(
-            type === 'copy' ? match : type === 'uid' ? user.uid : link(),
-          )
+          await navigator.clipboard.writeText(type === 'copy' ? match : link())
           return message('Copiado.')
         case 'lobby':
         case 'history':
@@ -979,5 +966,13 @@
   window.addEventListener('hashchange', () => {
     if (invitation()) open()
   })
-  if (invitation()) open()
+  let reopen = false
+  try {
+    reopen = sessionStorage.getItem('imperium.openDuel')
+    sessionStorage.removeItem('imperium.openDuel')
+  } catch {}
+  if (location.hash === '#turnos') {
+    history.replaceState(null, '', location.pathname + location.search)
+    open()
+  } else if (invitation() || reopen) open()
 })()

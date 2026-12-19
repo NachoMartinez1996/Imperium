@@ -27,7 +27,7 @@ function parseSlot(raw){
 function refreshSlot(i){
   if(pendingWrites.has(i))return false
   try{
-    const raw=localStorage.getItem(slotKey(i))
+    const raw=vault.getItem(slotKey(i))
     if(raw===versions[i])return false
     const game=parseSlot(raw)
     if(raw&&game?.mode!==i){warnStorage();return false}
@@ -41,7 +41,7 @@ function writeSlot(game){
   slots[i]=game
   try{
     const raw=JSON.stringify(game)
-    localStorage.setItem(slotKey(i),raw)
+    vault.setItem(slotKey(i),raw)
     versions[i]=raw
     pendingWrites.delete(i)
   }catch{
@@ -50,14 +50,14 @@ function writeSlot(game){
   }
 }
 function rememberWorld(){
-  try{localStorage.setItem(lastWorld,String(mode))}catch{}
+  try{vault.setItem(lastWorld,String(mode))}catch{}
 }
 function loadSlots(){
   modes.forEach((_,i)=>refreshSlot(i))
   try{
-    const old=parseSlot(localStorage.getItem(key))
-    if(old&&!slots[old.mode]&&localStorage.getItem(slotKey(old.mode))===null)writeSlot(old)
-    const last=localStorage.getItem(lastWorld)
+    const old=parseSlot(vault.getItem(key))
+    if(old&&!slots[old.mode]&&vault.getItem(slotKey(old.mode))===null)writeSlot(old)
+    const last=vault.getItem(lastWorld)
     const first=slots.findIndex(Boolean)
     mode=last!==null&&modes[Number(last)]?Number(last):old?.mode??Math.max(0,first)
   }catch{warnStorage()}
@@ -85,9 +85,9 @@ function changedElsewhere(i){
   toast('La campaña cambió en otra ventana. Abrila de nuevo para ver el último guardado.')
 }
 window.addEventListener('storage',event=>{
-  if(event.key===awardsKey){readAwards();return}
+  if(event.key===vault.path(awardsKey)){readAwards();return}
   for(let i=0;i<modes.length;i++){
-    if((event.key===slotKey(i)||event.key===null)&&refreshSlot(i)){
+    if((event.key===vault.path(slotKey(i))||event.key===null)&&refreshSlot(i)){
       if(playing&&s?.mode===i){changedElsewhere(i);return}
       if(!playing){
         if(mode===i&&dialog.open)dialog.close()
@@ -501,7 +501,12 @@ function recruit(n=10){
   announce('recruit',soldiers(n)+(n===1?' se sumó':' se sumaron')+' al ejército. Tenés '+soldiers(army())+' en armas.')
 }
 
-function log(msg){s.log.unshift(msg);s.log.length=Math.min(5,s.log.length)}
+function log(msg){
+ s.journal??=s.log.map(text=>({at:s.last,text}))
+ s.journal.unshift({at:Date.now(),text:msg})
+ s.journal.length=Math.min(250,s.journal.length)
+ s.log.unshift(msg);s.log.length=Math.min(5,s.log.length)
+}
 const transmission=$('#transmission')
 let proposal=null, lines=[]
 const soldiers=n=>n===1?'1 soldado':fmt(n)+' soldados'

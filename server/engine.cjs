@@ -37,7 +37,8 @@ function options(o) {
     kind,
     mode: solo ? num(o.mode, 0, 2) : 3,
     level: solo ? num(o.level, 0, 3) : 0,
-    clock: one(o.clock, ['turn', 'live', 'delay']),
+    turnHours: num(o.turnHours ?? 0, 0, 720),
+    clock: one(o.clock ?? 'turn', ['turn', 'live', 'delay']),
     hours: num(o.hours ?? 8, 1, 72),
     limit: num(o.limit, 0, 8760),
     goal: one(o.goal, ['both', 'economic', 'military']),
@@ -138,6 +139,7 @@ function join(g, a, now) {
   g.players.push(other)
   g.at = now
   g.next = now + STEP
+  g.turnEnd = turn(g) && g.o.turnHours ? now + g.o.turnHours * H : null
   g.state = 'active'
   g.end = g.o.limit ? now + H * g.o.limit : null
   arrive(g, 0)
@@ -218,6 +220,10 @@ function unlock(g, i, title) {
 function finish(g, winner, reason) {
   if (g.state !== 'active' || g.result) return
   g.state = 'finished'
+  if (winner >= 0 && winner < 2 && reason === 'Caída del último territorio') {
+    g.players[winner].ways ??= {}
+    g.players[winner].ways.military = g.players[winner].n
+  }
   g.result = { winner, reason, at: g.at, stats: g.players.map((p) => ({ ...p.stats })) }
   for (const a of g.pending) g.players[a.from].army += a.n
   g.pending = []
@@ -282,7 +288,8 @@ function evaluate(g, boundary = false) {
     if (p.stats.trades) unlock(g, i, 'Palabra empeñada')
     if (p.stats.formed) unlock(g, i, 'Primera promoción')
     if (p.n > 1) unlock(g, i, 'Rumbo a las estrellas')
-    if (g.result || p.ready) continue
+    if (p.ready || g.state !== 'active' || (g.result && g.result.winner !== i && g.result.winner !== 2))
+      continue
     const w = world(g, i)
     const eligible =
       g.o.goal !== 'military' &&
@@ -305,6 +312,15 @@ function evaluate(g, boundary = false) {
       )
     const reason = military ? 'Dominio militar' : p.streak >= 3 ? 'Hegemonía económica' : null
     if (!reason) continue
+    for (const member of coop(g) ? g.players : [p]) {
+      member.ways ??= {}
+      if (military) member.ways.military = p.n
+      if (p.streak >= 3) member.ways.economic = p.n
+      if (member.ways.military === p.n && member.ways.economic === p.n) member.dual = true
+      member.completed = p.n
+      member.lastWay = military ? 'military' : 'economic'
+    }
+    if (g.result) continue
     if (g.o.kind === 'duel' || p.n === 40) {
       finish(g, coop(g) ? 2 : i, reason)
       return
@@ -354,7 +370,13 @@ function resolve(g, a, n = null) {
   p.stats.loss += loss
   p.army += a.n - loss
   const won = a.n > n
-  if (!won) d.stats.defenses++
+  if (won) p.stats.pvpWins = (p.stats.pvpWins || 0) + 1
+  else {
+    d.stats.defenses++
+    d.stats.pvpDefenses = (d.stats.pvpDefenses || 0) + 1
+    if (n > a.n) d.stats.pvpWins = (d.stats.pvpWins || 0) + 1
+    if (g.o.clock === 'delay' && a.due && g.at < a.due) d.stats.fastDefense = 1
+  }
   note(
     g,
     `${p.name} contra ${d.name} en ${z.name} • ${a.n} contra ${n}. ${won ? 'Conquista' : a.n === n ? 'Empate, conserva el defensor' : 'Defensa exitosa'}. Bajas por bando: ${loss}.`,
@@ -429,7 +451,12 @@ function attack(g, i, a) {
     const loss = surrender ? 0 : Math.min(z.d, total),
       won = surrender || total > z.d
     const shared = Math.floor(loss * (extra / total))
+    if (surrender && z.d) {
+      p.stats.joined = (p.stats.joined || 0) + z.d
+      p.stats.treaties = (p.stats.treaties || 0) + 1
+    }
     if (aid) {
+      if (won && !surrender) for (const ally of g.players) ally.stats.joint = 1
       g.support = g.support.filter((x) => x !== aid)
       g.players[1 - i].army += extra - shared
       g.players[1 - i].stats.loss += shared
@@ -549,6 +576,7 @@ function bargain(g, x, execute) {
         if (execute) {
           send()
           z.props = z.props.filter((y) => y !== item)
+          s.stats.sales = (s.stats.sales || 0) + 1
           dest.props.push(item)
           item.owner = 1 - seller
         }
@@ -613,7 +641,11 @@ function respond(g, i, a) {
   const x = g.offers.find((x) => x.id === a.id)
   check(x && (a.type === 'cancel') === (x.from === i), 'La propuesta ya se cerró o no te corresponde.')
   if (a.type === 'accept') {
+    const ceasefire = treaties.includes(x.kind) && g.pending.length > 0
     bargain(g, x, true)
+    if (ceasefire) for (const p of g.players) p.stats.peacekeeper = 1
+    if (x.kind === 'Préstamo') for (const p of g.players) p.stats.credit = 1
+    if (coop(g) && ['Dinero', 'Soldados'].includes(x.kind)) g.players[x.from].stats.help = 1
     for (const p of g.players) p.stats.trades++
   }
   g.offers = g.offers.filter((v) => v !== x)
@@ -751,7 +783,7 @@ function cycle(g) {
 }
 function nextDue(g) {
   if (g.state !== 'active') return null
-  const times = [g.end]
+  const times = [g.end, g.turnEnd]
   if (!turn(g)) {
     times.push(g.next, ...g.pending.map((a) => a.due))
     for (const p of g.players)
@@ -800,6 +832,8 @@ function advance(g, now) {
     }
     evaluate(g)
     if (g.end && g.end <= time && !g.result) timeout(g)
+    if (g.turnEnd && time >= g.turnEnd && !g.result)
+      finish(g, coop(g) ? -1 : 1 - g.turn, 'Plazo de turno vencido')
     renew(g)
     if (time >= now || g.state !== 'active') return true
   }
@@ -824,6 +858,7 @@ function travel(g, i) {
   const crew = coop(g) ? [0, 1] : [i]
   for (const j of crew) {
     const q = g.players[j]
+    if (economy(g, j).rental > 0) q.rentWorlds = (q.rentWorlds || 0) + 1
     q.legacy += economy(g, j).base
     for (const z of owned(w, j))
       if (z.cap < 0) {
@@ -871,6 +906,7 @@ function manage(g, i, a) {
     if (a.type === 'sell') {
       const n = Math.floor(b.invested * 0.8)
       p.money += n
+      p.stats.sales = (p.stats.sales || 0) + 1
       z.props = z.props.filter((x) => x !== b)
       label += ' • Venta por ' + n
     }
@@ -894,6 +930,7 @@ function command(g, i, a) {
       }
       g.state = 'active'
       g.end = null
+      g.turnEnd = null
       g.next = g.at + STEP
       g.votes = {}
       g.used = false
@@ -937,7 +974,9 @@ function command(g, i, a) {
       switch (a.type) {
         case 'end':
           check(turn(g))
+          p.stats.turns = (p.stats.turns || 0) + 1
           g.turn = 1 - i
+          g.turnEnd = !g.result && g.o.turnHours ? g.at + g.o.turnHours * H : null
           g.used = false
           if (g.turn === 0) cycle(g)
           note(g, 'Turno de ' + g.players[g.turn].name + '.', 'turn')
@@ -1018,6 +1057,7 @@ function view(g, i) {
     round: g.round,
     turn: g.turn,
     used: g.used,
+    turnEnd: g.turnEnd,
     end: g.end,
     state: g.state,
     p,

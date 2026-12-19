@@ -325,19 +325,21 @@ const awardsKey='imperium.achievements.v1'
 let awards={}
 function readAwards(){
   try{
-    const record=JSON.parse(localStorage.getItem(awardsKey))
+    const record=JSON.parse(vault.getItem(awardsKey))
     for(const [key] of marks)if(Number.isSafeInteger(record?.[key]))awards[key]=record[key]
   }catch{}
 }
 function unlock(game,notify=true){
+  window.trackSolo?.(game,notify)
   const earned=marks.filter(([key,,,test])=>!awards[key]&&test(game))
   if(!earned.length)return
   readAwards()
   for(const [key] of earned)awards[key]??=Date.now()
-  try{localStorage.setItem(awardsKey,JSON.stringify(awards))}catch{warnStorage()}
+  try{vault.setItem(awardsKey,JSON.stringify(awards))}catch{warnStorage()}
   if(notify)queueMicrotask(()=>toast('Logro desbloqueado · '+earned.map(([,name])=>name).join(' · ')))
 }
 function showAwards(){
+  if(window.renderHonors)return renderHonors()
   readAwards()
   modal('<small>Registro del dispositivo</small><h2>Logros · '+Object.keys(awards).length+'/'+marks.length+'</h2><p>Tus logros se conservan aunque reinicies una campaña.</p>'+
     marks.map(([key,name,desc])=>'<article class="badge '+(awards[key]?'earned':'')+'"><span aria-hidden="true">'+(awards[key]?'✦':'◇')+'</span><div><h3>'+name+'</h3><p>'+desc+'</p><small>'+(awards[key]?new Date(awards[key]).toLocaleDateString('es-AR'):'Pendiente')+'</small></div></article>').join(''))
@@ -352,6 +354,7 @@ function report(){
     (s.legacy?'<p>Los contadores nuevos registran las acciones desde la actualización a 1.4.0. El mapa y los turnos conservan el progreso anterior.</p>':'')+
     '<h3>Campaña militar</h3>'+pairs([['Turnos',s.moves],['Sectores en tu poder',r.sectors],['Ataques con combate',a.attacks],['Ataques ganados',a.won],['Defensas resistidas',a.repelled],['Defensas totales',a.defenses],['Bajas propias',a.losses],['Bajas rivales',a.enemyLosses],['Reclutas',a.recruits],['Rendiciones',a.treaties],['Soldados incorporados',a.joined]])+
     '<h3>Economía</h3>'+pairs([['Producción acumulada',a.produced],['Alquileres cobrados',a.rents],['Ventas cobradas',a.sold],['Gasto militar',a.onTroops],['Inversión inmobiliaria',a.onBuildings],['Transbordadores',a.onTravel],['Construcciones',a.built],['Mejoras',a.upgraded],['Ventas',a.sales],['Base y territorios por min',r.base],['Trabajo por min',r.work],['Alquileres por min',r.rents],['Saldo',s.money]])+
+    (s.journal?.length?'<details><summary>Historial de campaña · '+s.journal.length+'</summary>'+s.journal.map(e=>'<p>'+new Date(e.at).toLocaleString('es-AR',{hour12:false})+' · '+e.text+'</p>').join('')+'</details>':'')+
     (s.mode===3?'<h3>Recorrido de Odisea</h3>'+s.past.map(archiveEntry).join('')+'<article><b>'+stage(s)+' · '+planet(s)+'</b> · '+s.worldMoves+' turnos</article>':''))
 }
 // Al desplegar un registro se dibuja el mapa que quedó al ganar esa etapa.

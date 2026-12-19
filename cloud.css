@@ -1,0 +1,88 @@
+#cloudStrip {
+  width: min(100% - 28px, 980px);
+  margin: 7px auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+#cloudStrip button {
+  font-size: 13px;
+  min-height: 39px;
+  min-width: 0;
+  flex: 1 1 155px;
+  line-height: 1.35;
+  padding: 7px 10px;
+}
+#cloudOpen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 16px;
+  flex-wrap: wrap;
+  background: var(--panel);
+  color: var(--a);
+}
+#cloudTime {
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 400;
+}
+#cloudTime:empty {
+  display: none;
+}
+#turnAlert,
+.turnCard {
+  border: 1px solid var(--a);
+  border-radius: 12px;
+  color: var(--a);
+  background: var(--glow);
+  padding: 12px;
+  margin: 6px auto;
+}
+#cloudPanel article {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--field);
+}
+#cloudPanel button {
+  margin: 4px 0;
+  min-height: 44px;
+  max-width: 100%;
+}
+#cloudPanel h2 {
+  font-size: 1.4rem;
+}
+#honorList details {
+  margin: 8px 0;
+  padding: 10px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#honorList summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 40px;
+  padding: 9px;
+  color: var(--a);
+}
+#honorList .badge {
+  overflow-wrap: anywhere;
+}
+#honorList .badge div {
+  flex: 1;
+  min-width: 0;
+}
+#honorList progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  accent-color: var(--a);
+}
+#honorList small {
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: var(--sub);
+}

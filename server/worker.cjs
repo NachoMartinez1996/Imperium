@@ -3,6 +3,7 @@ const { getFirestore } = require('firebase-admin/firestore')
 const { randomBytes } = require('node:crypto')
 const { create, join, advance, view, command, nextDue, Invalid } = require('./engine.cjs')
 
+const { record } = require('./honors.cjs')
 const code = () => randomBytes(12).toString('hex')
 const idOK = (id) => typeof id === 'string' && /^[0-9a-f]{24}$/.test(id)
 const parse = (body) => {
@@ -16,12 +17,18 @@ const parse = (body) => {
 const stamp = (o) => Math.floor(o.at.toMillis())
 const stampId = (n) => String(n).padStart(14, '0')
 
-function service(db) {
+const notifications = require('./notify.cjs')
+function service(
+  db,
+  send = (message) => require('firebase-admin/messaging').getMessaging().sendEachForMulticast(message),
+) {
   const ref = (name, id) => db.collection(name).doc(id)
   const order = (uid) => ref('mpOrders', uid)
   function save(tx, id, g, fresh = false) {
     const batch = g.batch || []
     delete g.batch
+    record(g)
+    notifications.queueTurn(tx, db, id, g)
     g.rev++
     const data = { state: JSON.stringify(g) }
     if (fresh) tx.create(ref('mpGames', id), data)
@@ -41,6 +48,10 @@ function service(db) {
         rival: v.rival?.name ?? '',
         round: g.round,
         turn: g.turn === i,
+        turnEnd: g.turnEnd ?? null,
+        ends: g.end ?? null,
+        honors: v.p.honors || {},
+        completedAt: g.result?.at ?? null,
         result: g.result?.reason ?? '',
         winner: g.result?.winner ?? null,
         i,
@@ -63,13 +74,19 @@ function service(db) {
         id = idTimer ?? a.match
       const reply = (error = '', match = null) =>
         tx.set(order(uid), { pending: false, seq: job.seq, at: job.at, error, match })
-      if (uid && (await tx.get(ref('mpAccess', uid))).data()?.enabled !== true)
+      if (uid && (await tx.get(ref('mpAccess', uid))).data()?.enabled === false)
         return reply('Cuenta sin autorización.')
       if (uid && a.type === 'create') {
+        const quota = ref('mpQuota', uid)
+        const day = Math.floor(stamp(job) / 86400000),
+          counter = (await tx.get(quota)).data()
+        const count = counter?.day === day ? counter.count : 0
+        if (count >= 20) return reply('Llegaste al máximo de 20 invitaciones diarias.')
         try {
           const g = create(a.o, a, stamp(job)),
             newId = code()
           g.users = [uid]
+          tx.set(quota, { day, count: count + 1 })
           save(tx, newId, g, true)
           reply('', newId)
           return
@@ -138,6 +155,7 @@ function service(db) {
         const fresh = create(next.o, next.players[1], now)
         join(fresh, next.players[0], now)
         fresh.users = [...next.users].reverse()
+        fresh.previous = id
         next.rematch = code()
         save(tx, next.rematch, fresh, true)
       }
@@ -181,6 +199,7 @@ function service(db) {
       console.error('Se interrumpió la conexión del árbitro', e.message)
       process.exit(1)
     }
+    const off3 = notifications.listen(db, send)
     const off1 = db
       .collection('mpOrders')
       .where('pending', '==', true)
@@ -203,15 +222,47 @@ function service(db) {
     return () => {
       off1()
       off2()
+      off3()
       clearInterval(interval)
     }
   }
-  return { handle, start }
+  // Recuperar también logros de partidas 2.0 que ya terminaron y no recibirán más órdenes.
+  async function backfill() {
+    const marker = ref('mpMaintenance', 'honors21')
+    if ((await marker.get()).exists) return
+    let last
+    do {
+      let query = db.collection('mpGames').orderBy('__name__').limit(100)
+      if (last) query = query.startAfter(last)
+      const page = await query.get()
+      for (const doc of page.docs)
+        await db.runTransaction(async (tx) => {
+          const g = JSON.parse((await tx.get(doc.ref)).data().state)
+          if (g.players.length !== 2 || g.players.every((p) => p.honors)) return
+          record(g)
+          tx.update(doc.ref, { state: JSON.stringify(g) })
+          g.users.forEach((uid, i) =>
+            tx.set(
+              ref('mpUsers', uid).collection('matches').doc(doc.id),
+              { honors: g.players[i].honors, completedAt: g.result?.at ?? null },
+              { merge: true },
+            ),
+          )
+        })
+      last = page.size === 100 ? page.docs.at(-1) : null
+    } while (last)
+    await marker.set({ done: true })
+  }
+  return { handle, start, backfill }
 }
 if (require.main === module) {
   const projectId = process.env.FIRESTORE_EMULATOR_HOST ? 'demo-imperium' : 'museofamiliar'
   const db = getFirestore(initializeApp({ projectId }))
-  service(db).start()
+  const worker = service(db)
+  worker.start()
+  worker
+    .backfill()
+    .catch((e) => console.error('No se pudieron recuperar los logros históricos', e.message))
   console.log('Imperium • Árbitro activo en ' + projectId)
 }
 module.exports = { service }

@@ -17,7 +17,11 @@ async function test() {
     },
   })
   const db = getFirestore(initializeApp({ projectId })),
-    worker = service(db)
+    sent = [],
+    worker = service(db, async (msg) => {
+      sent.push(msg)
+      return { failureCount: 0 }
+    })
   const client = (id) =>
     env
       .authenticatedContext(id, { email_verified: true, firebase: { sign_in_provider: 'google.com' } })
@@ -36,8 +40,23 @@ async function test() {
   const state = async (id) => JSON.parse((await read('mpGames/' + id)).state)
   try {
     await env.clearFirestore()
-    await assertFails(send(A, 'alpha', 1, {}))
-    for (const id of ['alpha', 'beta', 'gamma']) await db.doc('mpAccess/' + id).set({ enabled: true })
+    await db.doc('mpAccess/blocked').set({ enabled: false })
+    await assertFails(send(client('blocked'), 'blocked', 1, {}))
+    await assertFails(send(env.unauthenticatedContext().firestore(), 'alpha', 1, {}))
+    await assertFails(
+      send(env.authenticatedContext('alpha', { email_verified: false }).firestore(), 'alpha', 1, {}),
+    )
+    const own = 'mpUsers/alpha/solo/0'
+    const data = { slot: '0', rev: 1, data: '{}', at: serverTimestamp() }
+    await setDoc(doc(A, own), data)
+    await assertFails(setDoc(doc(A, own), data))
+    await assertFails(setDoc(doc(A, own), { ...data, rev: 3 }))
+    await assertFails(getDoc(doc(B, own)))
+    await assertFails(setDoc(doc(B, own), { ...data, rev: 2 }))
+    await assertFails(setDoc(doc(A, 'mpUsers/alpha/solo/honors'), { ...data, slot: 'honors' }))
+    await assertFails(setDoc(doc(A, 'mpUsers/alpha/matches/demo'), { honors: { crown: 1 } }))
+    await setDoc(doc(A, 'mpUsers/alpha/recovery/abc'), data)
+    await assertFails(setDoc(doc(A, 'mpUsers/alpha/recovery/abc'), data))
     await assertFails(send(A, 'beta', 1, {}))
     await assertFails(setDoc(doc(A, 'mpAccess/alpha'), { enabled: true }))
     await assertFails(
@@ -86,6 +105,11 @@ async function test() {
     )
     await assertFails(send(A, 'alpha', 2, { match, type: 'recruit', n: 5, rev: 3 }))
     assert.equal((await state(match)).rev, 3)
+    const token = 'fake-device-token-valid-for-emulation-only'
+    const device = 'mpUsers/beta/devices/0'
+    await setDoc(doc(B, device), { token, at: serverTimestamp() })
+    await assertFails(getDoc(doc(A, device)))
+    await assertFails(setDoc(doc(A, 'mpNotices/any'), { uid: 'beta' }))
     const stop = worker.start()
     try {
       await new Promise((r) => setTimeout(r, 400))
@@ -93,6 +117,14 @@ async function test() {
       for (let k = 0; k < 60 && (await read('mpOrders/alpha')).pending; k++)
         await new Promise((r) => setTimeout(r, 100))
       assert.equal((await state(match)).turn, 1)
+      assert.equal((await read('mpUsers/alpha/matches/' + match)).honors.relay.value, 1)
+      await worker.backfill()
+      for (let k = 0; k < 40 && !sent.length; k++) await new Promise((r) => setTimeout(r, 100))
+      assert.deepEqual(
+        sent.map((x) => x.tokens),
+        [[token]],
+      )
+      assert.deepEqual(sent[0].data, { imperiumTurn: '1' })
       // Adelantar un vencimiento dentro del emulador y dejar que la escucha trabaje sin clientes.
       const timed = await state(match)
       timed.end = timed.at + 50

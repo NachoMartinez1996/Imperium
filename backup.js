@@ -58,7 +58,7 @@
   function checkGame(g,index,old){
     if(g===null)return
     object(g,['mode','level','moves','total','workers','money','peak','last','log','zones','past','worldMoves','stats'],
-      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['revision','prior','arrival','dual','shuttle','activity','course','autoTraining','graduated','entryIncome']])
+      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['journal','revision','prior','arrival','dual','shuttle','activity','course','autoTraining','graduated','entryIncome']])
     valid(g.mode===index&&int(g.level,3)&&int(g.moves)&&int(g.worldMoves)&&int(g.total)&&int(g.workers,g.total))
     valid(number(g.money)&&int(g.last,8640000000000000)&&int(g.peak)&&g.peak>=g.total)
     if('focus'in g)valid(int(g.focus,14))
@@ -74,6 +74,7 @@
       if(g.mode===3)valid(stage(g)<=10*(g.level+1))
     }else{
       valid(g.revision===2&&(g.mode!==3||g.level===levelAt(stage(g))))
+      if('journal'in g)valid(Array.isArray(g.journal)&&g.journal.length<=250&&g.journal.every(e=>int(e.at,8640000000000000)&&plain(e.text,700)))
       if('entryIncome'in g)valid(g.mode===3&&int(g.entryIncome))
       if('autoTraining'in g)valid(typeof g.autoTraining==='boolean')
       if('graduated'in g)valid(int(g.graduated,g.stats.recruits))
@@ -131,6 +132,12 @@
     for(const v of Object.values(file.achievements))valid(int(v,8640000000000000)&&v>0)
     return file
   }
+  window.validateCampaign=(raw,i)=>{
+    const game=JSON.parse(raw)
+    valid(game!==null)
+    checkGame(game,i,false)
+    return game
+  }
   function snapshot(){
     checkpoint()
     modes.forEach((_,i)=>refreshSlot(i))
@@ -179,7 +186,7 @@
     confirm.onclick=()=>{
       const picked=selection()
       try{
-        if(pendingWrites.size||modes.some((_,i)=>localStorage.getItem(slotKey(i))!==offered[i]))throw Error('conflict')
+        if(pendingWrites.size||modes.some((_,i)=>vault.getItem(slotKey(i))!==offered[i]))throw Error('conflict')
         // Crear el respaldo antes de tocar las campañas, incluso al volver a un estado anterior.
         const before=snapshot()
         parse(before)
@@ -187,11 +194,11 @@
         for(const [key,v] of Object.entries(data.achievements))merged[key]=Math.min(merged[key]||v,v)
         const changes=picked.map(i=>[slotKey(i),JSON.stringify(data.campaigns[i])])
         changes.push([awardsKey,JSON.stringify(merged)])
-        const restore=changes.map(([key])=>[key,localStorage.getItem(key)])
-        localStorage.setItem(previousKey,before)
-        try{for(const [key,val] of changes)localStorage.setItem(key,val)}
+        const restore=changes.map(([key])=>[key,vault.getItem(key)])
+        vault.setItem(previousKey,before)
+        try{for(const [key,val] of changes)vault.setItem(key,val)}
         catch(e){
-          for(const [key,old] of restore)if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old)
+          for(const [key,old] of restore)if(old===null)vault.removeItem(key);else vault.setItem(key,old)
           throw e
         }
         playing=false;s=null
@@ -209,7 +216,7 @@
   }
   $('#settings').onclick=()=>{
     status.textContent=''
-    try{previous.hidden=!localStorage.getItem(previousKey)}catch{previous.hidden=true}
+    try{previous.hidden=!vault.getItem(previousKey)}catch{previous.hidden=true}
     $('#prefs').showModal()
   }
   $('#download').onclick=()=>download(status)
@@ -222,5 +229,5 @@
     try{valid(file.size<1500000);const raw=await file.text();if($('#prefs').open)present(raw)}
     catch{status.textContent='El archivo está incompleto o es incompatible. Tus partidas no cambiaron.'}
   }
-  previous.onclick=()=>{try{present(localStorage.getItem(previousKey))}catch{status.textContent='No se pudo leer el respaldo anterior.'}}
+  previous.onclick=()=>{try{present(vault.getItem(previousKey))}catch{status.textContent='No se pudo leer el respaldo anterior.'}}
 })()

@@ -158,7 +158,6 @@
   padding: 10px;
 }
 .multiplayer #status,
-.multiplayer #trophies,
 .multiplayer #help {
   display: none;
 }

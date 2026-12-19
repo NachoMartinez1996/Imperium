@@ -5,7 +5,36 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid
         && request.auth.token.email_verified == true
         && request.auth.token.firebase.sign_in_provider == 'google.com'
-        && get(/databases/$(database)/documents/mpAccess/$(uid)).data.enabled == true;
+        && (!exists(/databases/$(database)/documents/mpAccess/$(uid))
+          || get(/databases/$(database)/documents/mpAccess/$(uid)).data.enabled != false);
+    }
+    function snapshot() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['rev','at','data','slot']) && d.rev is int && d.rev > 0
+        && d.at == request.time && d.slot in ['0','1','2','3','awards','audio','theme','selected']
+        && d.data is string && d.data.size() <= 850000;
+    }
+    match /mpUsers/{uid}/solo/{slot} {
+      allow read: if player(uid);
+      allow create: if player(uid) && snapshot() && request.resource.data.slot == slot
+        && request.resource.data.rev == 1;
+      allow update: if player(uid) && snapshot() && request.resource.data.slot == slot
+        && request.resource.data.rev == resource.data.rev + 1;
+    }
+    match /mpUsers/{uid}/recovery/{id} {
+      allow read: if player(uid);
+      allow create: if player(uid) && snapshot();
+    }
+    match /mpConfig/notifications {
+      allow get: if request.auth != null && player(request.auth.uid);
+    }
+    match /mpUsers/{uid}/devices/{device} {
+      allow read, delete: if player(uid);
+      allow create, update: if player(uid) && device in ['0','1','2','3','4']
+        && request.resource.data.keys().hasOnly(['token','at'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 20 && request.resource.data.token.size() < 4096
+        && request.resource.data.at == request.time;
     }
     match /mpOrders/{uid} {
       function valid() {

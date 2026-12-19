@@ -5,7 +5,7 @@ window.imperiumRadio = (() => {
   const status = document.getElementById('voiceStatus')
   const prefs = {music:true, musicLevel:65, voice:false, effects:false, reports:true, command:'', defense:'', volume:80}
   try {
-    const saved = JSON.parse(localStorage.getItem(prefsKey))
+    const saved = JSON.parse(vault.getItem(prefsKey))
     for (const key of Object.keys(prefs)) {
       // Al pasar a la banda sonora se conservan las voces elegidas y el volumen.
       if (saved?.music===undefined && (key==='voice'||key==='effects')) continue
@@ -13,7 +13,7 @@ window.imperiumRadio = (() => {
     }
   } catch {}
   const remember = () => {
-    try { localStorage.setItem(prefsKey, JSON.stringify(prefs)) } catch {}
+    try { vault.setItem(prefsKey, JSON.stringify(prefs)) } catch {}
   }
 
   let synth
@@ -442,6 +442,13 @@ window.imperiumRadio = (() => {
     panel.showModal()
     panel.scrollTop = 0
   }
-  return {speak, read, effect, action, stop, setGame, canSpeak:()=>!!(synth&&prefs.voice&&prefs.volume),
+  return {applySettings(saved){
+   for(const k of Object.keys(prefs))if(typeof saved[k]===typeof prefs[k])prefs[k]=saved[k]
+   stop()
+   for(const k of ['voice','effects','reports'])panel.querySelector('#'+k).checked=prefs[k]
+   volume.value=prefs.volume
+   if(output)output.gain.value=prefs.effects?prefs.volume/100:0
+   musicControls();showVolume();refresh();syncMusic()
+  },speak, read, effect, action, stop, setGame, canSpeak:()=>!!(synth&&prefs.voice&&prefs.volume),
     reports:()=>prefs.reports}
 })()
