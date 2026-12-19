@@ -1,3 +1,13 @@
+# Imperium 2.2.0 · Duelos de confianza sin árbitro
+
+- Referencia revisada: El Numerito utiliza salas privadas en Realtime Database, UID anónimo, escucha de cambios y lógica en el cliente. Se conserva Firestore en Imperium para evitar una segunda base de datos.
+- Motor compartido entre Node.js y navegador, construido con esbuild; transacciones por partida y revisión, historial atómico, hora de Firestore y límite de 20 invitaciones en 24 horas. El modo privado es predeterminado en las tres modalidades y las dos Odiseas.
+- Las partidas anteriores con árbitro, sus reglas y sus méritos validados se conservan. El catálogo distingue logros privados de los confirmados por el árbitro.
+- Mientras ambas aplicaciones están cerradas no hay proceso que publique resultados privados o envíe avisos externos. Se liquidan los hitos al volver; el árbitro sigue disponible para ejecución en segundo plano y validación independiente. No se adopta Blaze.
+- En producción: publicar nuevas reglas de Firestore, aceptar v2.2.0 en dos dispositivos, iniciar sesión con Google y crear un duelo con la opción de árbitro desmarcada. Queda la prueba final con las cuentas reales de Google.
+
+---
+
 # Imperium 2.1.0 · Seguimiento del 19 de diciembre de 2026
 
 ## Cambios y verificación

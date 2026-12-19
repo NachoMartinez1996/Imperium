@@ -1,7 +1,8 @@
 ;(() => {
   const { general, goals, entries, measure, merge, shared } = ImperiumBadges
   const localKey = 'imperium.personalBests',
-    onlineKey = 'imperium.verifiedCache'
+    onlineKey = 'imperium.verifiedCache',
+    privateKey = 'imperium.privateHonors'
   const read = (key) => {
     try {
       return JSON.parse(vault.getItem(key)) || {}
@@ -91,31 +92,59 @@
     vault.setItem(awardsKey, JSON.stringify(earned))
     awards = earned
   }
-  let online = merge(read(onlineKey))
-  function verified(matches) {
+  let online = merge(read(onlineKey)),
+    privateOnline = merge(read(privateKey)),
+    verifiedRows = [],
+    trustedRows = [],
+    legacyReady = false,
+    privateReady = false
+  function awardRows(matches) {
     const finish = matches
       .map((m) => m.completedAt)
       .filter((n) => Number.isSafeInteger(n) && n > 0)
       .sort((a, b) => a - b)
-    const next = merge(
-      ...matches.map((m) => m.honors),
-      measure({ veteran: finish.length }, finish[9] || null),
-    )
-    const added = catalog.filter(([id]) => next[id]?.at && !online[id]?.at)
-    online = next
+    return merge(...matches.map((m) => m.honors), measure({ veteran: finish.length }, finish[9] || null))
+  }
+  function verified(matches, trusted = false) {
+    const before = merge(online, privateOnline)
+    if (trusted) {
+      trustedRows = matches
+      privateReady = true
+    } else {
+      verifiedRows = matches
+      legacyReady = true
+      online = awardRows(verifiedRows)
+    }
+    if (privateReady) {
+      privateOnline = awardRows(trustedRows)
+      if (legacyReady && trustedRows.some((m) => m.completedAt > 0)) {
+        const allDates = [...verifiedRows, ...trustedRows]
+          .map((m) => m.completedAt)
+          .filter((n) => Number.isSafeInteger(n) && n > 0)
+          .sort((a, b) => a - b)
+        if (!online.veteran?.at)
+          privateOnline = merge(
+            privateOnline,
+            measure({ veteran: allDates.length }, allDates[9] || null),
+          )
+      }
+    }
     try {
       vault.setItem(onlineKey, JSON.stringify(online))
+      vault.setItem(privateKey, JSON.stringify(privateOnline))
     } catch {}
+    const all = merge(online, privateOnline)
+    const added = catalog.filter(([id]) => all[id]?.at && !before[id]?.at)
     if (added.length) toast('Logros en línea • ' + added.map((x) => x[1]).join(' · '))
     if (dialog.open && $('#honorList')) renderHonors($('#honorCategory').value)
   }
   function renderHonors(category = 'Todas') {
     const personal = solo(),
-      all = merge(personal, online)
+      all = merge(personal, online, privateOnline)
     const groups = ['Todas', ...new Set(catalog.map((x) => x[3]))]
     const total = catalog.filter(([id]) => all[id]?.at).length
     const body = `<small>${vault.uid ? 'Logros de tu cuenta' : 'Logros de este dispositivo'}</small><h2>Logros · ${total} de ${catalog.length}</h2>
- <p>El mejor progreso se conserva entre campañas. Los logros en línea los valida el árbitro.</p>
+ <p>El mejor progreso se conserva entre campañas. Los logros privados se calculan entre participantes. Los del árbitro quedan distinguidos como validados.</p>
  <label class="row">Categoría<select id="honorCategory">${groups.map((x) => '<option>' + x + '</option>').join('')}</select></label><div id="honorList"></div>`
     if (dialog.open) dialog.close()
     modal(body)
@@ -133,12 +162,13 @@
               .map(([id, title, desc, , mode]) => {
                 const record = all[id],
                   n = record?.value || 0
-                const via =
-                  personal[id]?.at && online[id]?.at
-                    ? 'Ambas modalidades'
-                    : online[id]?.at
-                      ? 'En línea · Validado'
-                      : 'Individual'
+                const via = [
+                  personal[id]?.at ? 'Individual' : '',
+                  privateOnline[id]?.at ? 'En línea · Privado' : '',
+                  online[id]?.at ? 'En línea · Validado' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' + ')
                 return `<article class="badge ${record?.at ? 'earned' : ''}"><span>${record?.at ? '✦' : '◇'}</span><div><h3>${title}</h3><small>${mode}</small><p>${desc}</p><progress value="${n}" max="${goals[id]}"></progress> ${fmt(n)} / ${fmt(goals[id])}<p>${record?.at ? via + ' · ' + new Date(record.at).toLocaleString('es-AR', { hour12: false }) : 'Pendiente'}</p></div></article>`
               })
               .join('') +

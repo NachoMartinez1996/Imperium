@@ -168,7 +168,10 @@ module.exports = async function testProfiles({ browser, db, url, sdk, errors }) 
     assert.equal(file.campaigns[0].workers, 19)
     await b.click('#signOut')
     await b.waitForFunction(
-      () => !localStorage.getItem('imperium.profile.current') && !slots.some(Boolean),
+      () =>
+        typeof slots !== 'undefined' &&
+        !localStorage.getItem('imperium.profile.current') &&
+        !slots.some(Boolean),
     )
     assert.deepEqual(errors, [])
     console.log(

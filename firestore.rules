@@ -58,6 +58,101 @@ service cloud.firestore {
         allow read: if player(uid);
       }
     }
+    // Partidas privadas sin árbitro. Sólo los participantes pueden ver partidas activas.
+    // La invitación es un código aleatorio de 96 bits; sólo permite leer una sala que aún espera.
+    match /privateClock/{uid} {
+      allow get: if player(uid);
+      allow create, update: if player(uid)
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+    }
+    match /privateQuota/{uid} {
+      function valid() {
+        let d = request.resource.data;
+        let room = /databases/$(database)/documents/privateGames/$(d.last);
+        return player(uid) && d.keys().hasOnly(['count','since','at','last'])
+          && d.count is int && d.count >= 1 && d.count <= 20 && d.at == request.time
+          && d.last is string && d.last.matches('^[a-f0-9]{24}$')
+          && !exists(room) && getAfter(room).data.users == [uid]
+          && getAfter(room).data.rev == 1 && getAfter(room).data.at == request.time;
+      }
+      allow get: if player(uid);
+      allow create: if valid() && request.resource.data.count == 1 && request.resource.data.since == request.time;
+      allow update: if valid() && (
+        (request.resource.data.count == resource.data.count + 1 && request.resource.data.since == resource.data.since)
+        || (request.time >= resource.data.since + duration.value(24,'h')
+          && request.resource.data.count == 1 && request.resource.data.since == request.time));
+    }
+    match /privateGames/{id} {
+      function validId(value) {
+        return value is string && value.matches('^[a-f0-9]{24}$');
+      }
+      function member(d) {
+        return request.auth.uid in d.users;
+      }
+      function allowed() {
+        return request.auth != null && player(request.auth.uid);
+      }
+      function parentGame(value) {
+        return /databases/$(database)/documents/privateGames/$(value);
+      }
+      function valid() {
+        let d = request.resource.data;
+        let page = /databases/$(database)/documents/privateGames/$(id)/history/$(d.page);
+        return validId(id)
+          && d.keys().hasOnly(['users','phase','rev','clockAt','at','page','state','previous','rematch'])
+          && d.users is list && d.users.size() in [1,2] && d.users[0] is string
+          && (d.users.size() == 1 || (d.users[1] is string && d.users[0] != d.users[1]))
+          && member(d) && d.phase in ['waiting','active','finished']
+          && d.rev is int && d.rev > 0
+          && d.at == request.time
+          && d.clockAt == get(/databases/$(database)/documents/privateClock/$(request.auth.uid)).data.at
+          && d.clockAt >= request.time - duration.value(60,'s') && d.clockAt <= request.time
+          && d.page is string && d.page.matches('^[0-9]{1,12}$')
+          && d.state is string && d.state.size() <= 850000
+          && (d.previous == '' || validId(d.previous)) && (d.rematch == '' || validId(d.rematch))
+          && ((d.phase == 'waiting' && d.users.size() == 1) || (d.phase != 'waiting' && d.users.size() == 2))
+          && !exists(page) && getAfter(page).data.rev == d.rev;
+      }
+      function rematch(d) {
+        let old = get(parentGame(d.previous)).data;
+        let next = getAfter(parentGame(d.previous)).data;
+        return old.users.size() == 2 && d.users == [old.users[1],old.users[0]]
+          && old.rematch == '' && next.rematch == id && next.rev == old.rev + 1 && d.phase == 'active';
+      }
+      allow get: if allowed() && (resource == null || member(resource.data) || resource.data.phase == 'waiting');
+      allow list: if allowed() && member(resource.data);
+      function quotaUsed() {
+        let d = getAfter(/databases/$(database)/documents/privateQuota/$(request.auth.uid)).data;
+        return d.last == id && d.at == request.time;
+      }
+      allow create: if allowed() && valid() && request.resource.data.rev == 1
+        && request.resource.data.rematch == ''
+        && ((request.resource.data.users == [request.auth.uid] && request.resource.data.phase == 'waiting'
+          && request.resource.data.previous == '' && quotaUsed())
+          || (validId(request.resource.data.previous) && rematch(request.resource.data)));
+      allow update: if allowed() && valid()
+        && request.resource.data.rev == resource.data.rev + 1
+        && request.resource.data.clockAt >= resource.data.clockAt
+        && request.resource.data.previous == resource.data.previous
+        && (request.resource.data.rematch == resource.data.rematch
+          || (resource.data.rematch == '' && validId(request.resource.data.rematch)
+            && getAfter(parentGame(request.resource.data.rematch)).data.previous == id))
+        && ((member(resource.data) && request.resource.data.users == resource.data.users)
+          || (resource.data.phase == 'waiting' && request.resource.data.phase == 'active'
+            && request.auth.uid != resource.data.users[0]
+            && request.resource.data.users == [resource.data.users[0],request.auth.uid]));
+      match /history/{page} {
+        function room() { return /databases/$(database)/documents/privateGames/$(id); }
+        allow read: if request.auth != null && player(request.auth.uid) && request.auth.uid in get(room()).data.users;
+        allow create: if request.auth != null && player(request.auth.uid)
+          && request.auth.uid in getAfter(room()).data.users
+          && request.resource.data.keys().hasOnly(['rev','at','json'])
+          && request.resource.data.rev == getAfter(room()).data.rev
+          && page == getAfter(room()).data.page
+          && request.resource.data.at == request.time && getAfter(room()).data.at == request.time
+          && request.resource.data.json is string && request.resource.data.json.size() <= 850000;
+      }
+    }
     match /{document=**} {
       allow read, write: if false;
     }

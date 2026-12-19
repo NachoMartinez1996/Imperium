@@ -48,7 +48,16 @@
     seq = 0,
     allowed = false,
     busy = false,
-    waiting = false
+    waiting = false,
+    privateClient,
+    privateGame = false,
+    privateBusy = false,
+    privateTimer,
+    privateDue = null,
+    privateServerAt = 0,
+    privateServerMono = 0,
+    legacyRows = [],
+    privateRows = []
   let status = '',
     list = [],
     v,
@@ -66,6 +75,7 @@
       query('#mpStatus').textContent = (navigator.onLine ? '' : 'Sin conexión. ') + text
   }
   function error(e) {
+    if (e instanceof ImperiumEngine.Invalid) return message(e.message)
     message(
       e.code === 'permission-denied'
         ? 'No se pudo acceder al multijugador. Revisá las reglas o el estado de la cuenta.'
@@ -75,6 +85,11 @@
     )
   }
   function leaveMatch() {
+    clearTimeout(privateTimer)
+    privateGame = false
+    privateDue = null
+    privateServerAt = 0
+
     stopView?.()
     stopView = null
     v = null
@@ -93,6 +108,9 @@
     busy = false
     waiting = false
     list = []
+    legacyRows = []
+    privateRows = []
+    privateClient = null
     user = null
     seq = 0
   }
@@ -104,23 +122,37 @@
     drawMP()
     if (!user) return
     const uid = user.uid
+    privateClient = ImperiumPrivate.client(f, db, uid)
+    function updateList() {
+      list = [...privateRows, ...legacyRows].sort((a, b) => b.at - a.at)
+      if (!match && ['lobby', 'history'].includes(screen)) drawMP()
+    }
+    off.push(
+      privateClient.watch((rows) => {
+        privateRows = rows
+        allowed = true
+        updateList()
+      }, error),
+    )
     orderRef = f.doc(db, 'mpOrders', uid)
+    let listeningLegacy = false
     off.push(
       f.onSnapshot(
         orderRef,
         (snap) => {
           if (snap.metadata.hasPendingWrites) return
           const o = snap.data(),
-            first = !allowed
+            first = !listeningLegacy
           allowed = true
           seq = o?.seq || 0
           if (first) {
+            listeningLegacy = true
             off.push(
               f.onSnapshot(
                 f.query(f.collection(db, 'mpUsers', uid, 'matches'), f.orderBy('at', 'desc')),
                 (docs) => {
-                  list = docs.docs.map((x) => ({ ...x.data(), id: x.id }))
-                  if (!match && ['lobby', 'history'].includes(screen)) drawMP()
+                  legacyRows = docs.docs.map((x) => ({ ...x.data(), id: x.id }))
+                  updateList()
                 },
                 error,
               ),
@@ -129,14 +161,17 @@
           }
           if (o?.pending) {
             waiting = true
-            message('Orden recibida por Firebase. Esperando al árbitro…')
+            if (!privateGame && !privateBusy)
+              message('Orden recibida por Firebase. Esperando al árbitro…')
             return
           }
           if (waiting || busy) {
             waiting = false
             busy = false
-            message(o?.error || 'Orden confirmada.')
-            if (o?.match && !o.error && o.match !== match) openMatch(o.match)
+            if (!privateGame && !privateBusy) {
+              message(o?.error || 'Orden confirmada.')
+              if (o?.match && !o.error && o.match !== match) openMatch(o.match, false)
+            }
           }
         },
         (e) => {
@@ -177,8 +212,57 @@
     if (invitation()) history.replaceState(null, '', location.pathname + location.search)
   }
   async function send(a) {
-    if (!allowed || busy || waiting) return message('Esperá la confirmación anterior.')
+    if (!allowed || privateBusy) return message('Esperá la confirmación anterior.')
     if (!navigator.onLine) return message('Volvé a conectarte antes de dar una orden.')
+    // Las partidas antiguas siguen pasando por el árbitro. Las nuevas son privadas por defecto.
+    let local = a.type === 'create' ? !a.arbiter : privateGame
+    if (a.type === 'join') {
+      privateBusy = true
+      try {
+        local = await privateClient.exists(a.match)
+      } catch (e) {
+        message(
+          e instanceof ImperiumEngine.Invalid
+            ? e.message
+            : 'Invitación no disponible o reglas pendientes de actualizar.',
+        )
+        return
+      } finally {
+        privateBusy = false
+      }
+    }
+    if (local) {
+      privateBusy = true
+      const requestedScreen = screen,
+        requestedMatch = match,
+        requestedUser = user?.uid
+      message('Confirmando con Firebase…')
+      try {
+        const result = await privateClient.send({ ...a, ...(v ? { match, rev: v.rev } : {}) })
+        if (
+          root.hidden ||
+          requestedUser !== user?.uid ||
+          requestedScreen !== screen ||
+          requestedMatch !== match
+        )
+          return
+        if (result.id !== match) openMatch(result.id, true)
+        privateServerAt = result.serverAt
+        privateServerMono = performance.now()
+        message(result.error || 'Orden confirmada.')
+      } catch (e) {
+        message(
+          e instanceof ImperiumEngine.Invalid
+            ? e.message
+            : 'No se confirmó la operación. Revisá la partida y la conexión antes de repetir.',
+        )
+      } finally {
+        privateBusy = false
+        if (privateGame) schedulePrivate()
+      }
+      return
+    }
+    if (waiting || busy) return message('Hay una orden pendiente en el árbitro.')
     busy = true
     message('Enviando orden…')
     const body = JSON.stringify({ ...a, ...(v ? { match, rev: v.rev } : {}) })
@@ -205,56 +289,97 @@
       )
     } catch {}
   }
-  function openMatch(id) {
+  function schedulePrivate(immediate = false) {
+    clearTimeout(privateTimer)
+    if (!privateGame || !v || v.state !== 'active' || privateDue === null || root.hidden) return
+    // Date.now sólo decide cuándo consultar. El motor usa exclusivamente la hora de Firebase.
+    const estimated = privateServerAt
+      ? privateServerAt + performance.now() - privateServerMono
+      : Date.now()
+    const delay = immediate ? 250 : Math.max(5000, Math.min(300000, privateDue - estimated + 100))
+    privateTimer = setTimeout(async () => {
+      if (!privateGame || !v) return
+      if (document.hidden || !navigator.onLine || privateBusy) {
+        schedulePrivate()
+        return
+      }
+      privateBusy = true
+      const id = match
+      let more = false
+      try {
+        const result = await privateClient.send({ type: 'catchup', match: id, rev: v.rev })
+        privateServerAt = result.serverAt
+        privateServerMono = performance.now()
+        more = !!result.more
+        if (more) message(result.error)
+        else if (status.startsWith('Recuperando tiempo')) message('Tiempo pendiente acreditado.')
+      } catch (e) {
+        if (!(e instanceof ImperiumEngine.Invalid))
+          message('No se pudo actualizar el tiempo. Se recuperará al reconectar.')
+      } finally {
+        privateBusy = false
+        if (match === id) schedulePrivate(more)
+      }
+    }, delay)
+  }
+  function openMatch(id, isPrivate = list.some((x) => x.id === id && x.private)) {
     leaveMatch()
     match = id
+    privateGame = isPrivate
     screen = 'match'
     panel = 0
     selected = 0
     status = ''
     drawMP()
     if (invitation()) history.replaceState(null, '', location.pathname + location.search)
-    stopView = f.onSnapshot(
-      f.doc(db, 'mpUsers', user.uid, 'matches', id, 'view', 'current'),
-      (snap) => {
-        if (!snap.exists() || id !== match) return
-        const next = JSON.parse(snap.data().json)
-        const draft = document.activeElement?.closest('#duel form')
-        const filled = draft && Object.fromEntries(new FormData(draft))
-        const field = document.activeElement?.name
-        if (!v || v.p.n !== next.p.n || (!v.world && next.world)) {
-          selected = next.world?.zones.findIndex((z) => z.owner === next.i) ?? 0
-          selected = Math.max(0, selected)
-        }
-        const previous = v?.log[0]?.id
-        v = next
-        if (previous == null) absence()
-        if (v.world && v.pending.some((x) => x.to === v.i) && previous !== v.log[0]?.id)
-          message('Hay una defensa pendiente.')
-        const news = v.log.find(
-          (x) =>
-            x.id > previous &&
-            ['battle', 'attack', 'diplomacy', 'result', 'award', 'card', 'turn'].includes(x.type),
-        )
-        if (news && !document.hidden) radio.action(news.type === 'battle' ? 'battle' : 'join', news.text)
-        radio.setGame?.(v.state === 'active')
-        drawMP()
-        if (filled) {
-          const updated = query('[data-form="' + draft.dataset.form + '"]')
-          if (updated) {
-            for (const [name, value] of Object.entries(filled)) {
-              const input = updated.elements.namedItem(name)
-              if (input && input.type !== 'hidden' && input.type !== 'checkbox') input.value = value
-            }
-            if (updated.elements.deal)
-              updated.elements.deal.dispatchEvent(new Event('change', { bubbles: true }))
-            updated.elements.namedItem(field)?.focus({ preventScroll: true })
+    const update = (next, due = null) => {
+      if (id !== match) return
+      const first = !v
+      privateDue = due
+      const draft = document.activeElement?.closest('#duel form')
+      const filled = draft && Object.fromEntries(new FormData(draft))
+      const field = document.activeElement?.name
+      if (!v || v.p.n !== next.p.n || (!v.world && next.world)) {
+        selected = next.world?.zones.findIndex((z) => z.owner === next.i) ?? 0
+        selected = Math.max(0, selected)
+      }
+      const previous = v?.log[0]?.id
+      v = next
+      if (previous == null) absence()
+      if (v.world && v.pending.some((x) => x.to === v.i) && previous !== v.log[0]?.id)
+        message('Hay una defensa pendiente.')
+      const news = v.log.find(
+        (x) =>
+          x.id > previous &&
+          ['battle', 'attack', 'diplomacy', 'result', 'award', 'card', 'turn'].includes(x.type),
+      )
+      if (news && !document.hidden) radio.action(news.type === 'battle' ? 'battle' : 'join', news.text)
+      radio.setGame?.(v.state === 'active')
+      drawMP()
+      if (filled) {
+        const updated = query('[data-form="' + draft.dataset.form + '"]')
+        if (updated) {
+          for (const [name, value] of Object.entries(filled)) {
+            const input = updated.elements.namedItem(name)
+            if (input && input.type !== 'hidden' && input.type !== 'checkbox') input.value = value
           }
+          if (updated.elements.deal)
+            updated.elements.deal.dispatchEvent(new Event('change', { bubbles: true }))
+          updated.elements.namedItem(field)?.focus({ preventScroll: true })
         }
-        remember()
-      },
-      error,
-    )
+      }
+      remember()
+      if (privateGame) schedulePrivate(first)
+    }
+    stopView = isPrivate
+      ? privateClient.listen(id, update, error)
+      : f.onSnapshot(
+          f.doc(db, 'mpUsers', user.uid, 'matches', id, 'view', 'current'),
+          (snap) => {
+            if (snap.exists()) update(JSON.parse(snap.data().json))
+          },
+          error,
+        )
     window.scrollTo(0, 0)
   }
   function absence() {
@@ -278,7 +403,7 @@
             .map((x) =>
               card(
                 esc(x.name) + (x.rival ? ' / ' + esc(x.rival) : ''),
-                `<small>${kinds[x.kind]} • ${clocks[x.clock]}</small><p>${x.state === 'waiting' ? 'Esperando invitado' : history ? (x.winner === -1 ? 'Empate' : x.winner === x.i || x.winner === 2 ? 'Victoria' : 'Derrota') + ' • ' + esc(x.result) : 'Ronda ' + x.round + (x.clock === 'turn' ? (x.turn ? ' • Tu turno' : ' • Turno de ' + esc(x.rival)) : '')} • ${date(x.at)}</p>` +
+                `<small>${kinds[x.kind]} • ${clocks[x.clock]} • ${x.private ? 'Privada sin árbitro' : 'Con árbitro'}</small><p>${x.state === 'waiting' ? 'Esperando invitado' : history ? (x.winner === -1 ? 'Empate' : x.winner === x.i || x.winner === 2 ? 'Victoria' : 'Derrota') + ' • ' + esc(x.result) : 'Ronda ' + x.round + (x.clock === 'turn' ? (x.turn ? ' • Tu turno' : ' • Turno de ' + esc(x.rival)) : '')} • ${date(x.at)}</p>` +
                   btn(
                     x.state === 'waiting' ? 'Invitar' : history ? 'Ver resultado' : 'Continuar',
                     'open',
@@ -320,7 +445,8 @@
             `<div id="mpDelay" hidden>${amount('Horas para defender', 'hours', 8, 1, 72)}</div><p id="mpPace">Jugá cuando puedas. El otro jugador puede estar desconectado. La ronda avanza solo cuando ambos terminan su turno.</p>` +
             amount('Duración en horas • 0 para jugar sin límite', 'limit', 0, 0, 8760) +
             choice('Victoria', 'goal', wins) +
-            '<label><input type="checkbox" name="events" checked> Cartas de la Providencia</label>'),
+            '<label><input type="checkbox" name="events" checked> Cartas de la Providencia</label>' +
+            '<label><input type="checkbox" name="arbiter"> Usar árbitro externo (opcional)</label><p>Por defecto, partida privada sin servidor. Ambos dispositivos confían en el motor del juego. Los plazos transcurridos se liquidan al volver a abrir; los avisos con la app cerrada requieren árbitro.</p>'),
       join ? 'Ingresar a la partida' : 'Crear y obtener invitación',
     )
   }
@@ -331,14 +457,17 @@
     qr.make()
     return card(
       'Esperando al otro imperio',
-      `<p>El código admite una sola incorporación. Compartilo en privado.</p><div class="mpQR">${qr.createSvgTag(4, 16)}</div>
+      `<p>${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}.</p><p>El código admite una sola incorporación. Compartilo en privado.</p><div class="mpQR">${qr.createSvgTag(4, 16)}</div>
  <strong>${match}</strong><input readonly aria-label="Enlace de invitación" value="${esc(link())}">` +
         row(btn('Copiar código', 'copy'), btn('Compartir enlace', 'share')),
     )
   }
   function feed(items) {
     return items
-      .map((x) => `<p class="mpEvent"><small>${date(x.at)} • Ronda ${x.round}</small>${esc(x.text)}</p>`)
+      .map(
+        (x) =>
+          `<p class="mpEvent"><small>${date(x.at)} • Ronda ${esc(x.round)}</small>${esc(x.text)}</p>`,
+      )
       .join('')
   }
   function timeline() {
@@ -382,7 +511,9 @@
   }
   async function older() {
     const id = match
-    const ref = f.collection(db, 'mpUsers', user.uid, 'matches', id, 'history')
+    const ref = privateGame
+      ? privateClient.history(id)
+      : f.collection(db, 'mpUsers', user.uid, 'matches', id, 'history')
     const docs = await f.getDocs(
       f.query(ref, f.orderBy('rev', 'desc'), ...(cursor ? [f.startAfter(cursor)] : []), f.limit(20)),
     )
@@ -399,7 +530,7 @@
     const color = (j) => (j === i ? p.color : j === 1 - i ? q.color : j === 2 ? '#ff7992' : '#adc1dd')
     const owner = (j) =>
       j === i ? 'Vos' : j === 1 - i ? esc(q.name) : j === 2 ? 'Custodia' : 'Independiente'
-    const map = `<svg class="mpMap" viewBox="0 0 1080 486" aria-label="Sectores de ${w.name}"><defs><clipPath id="mpEarth"><path d="${earth ? land : ''}"/></clipPath></defs>
+    const map = `<svg class="mpMap" viewBox="0 0 1080 486" aria-label="Sectores de ${esc(w.name)}"><defs><clipPath id="mpEarth"><path d="${earth ? land : ''}"/></clipPath></defs>
  <g ${earth ? 'clip-path="url(#mpEarth)"' : ''}>${w.zones.map((t, k) => `<polygon data-act="sector" data-value="${k}" points="${cell(t, w.zones)}" fill="${color(t.owner)}" opacity="${k === selected ? 0.9 : 0.42}" stroke="#081226" stroke-width="4"/>`).join('')}</g>
  ${w.zones
    .map((t, k) =>
@@ -441,11 +572,11 @@
         selected,
       ) +
       card(
-        (z.cap >= 0 ? '♛ ' : '') + z.name + ' • ' + owner(z.owner),
+        (z.cap >= 0 ? '♛ ' : '') + esc(z.name) + ' • ' + owner(z.owner),
         '<p>' +
           (z.owner < 0 || z.owner === 2 ? 'Defensa de ' + fmt(z.d) + ' soldados. ' : '') +
           'Rutas a ' +
-          z.links.map((k) => w.zones[k].name).join(', ') +
+          z.links.map((k) => esc(w.zones[k].name)).join(', ') +
           '.</p>' +
           (z.owner === i
             ? btn('Administrar propiedades', 'page', 2)
@@ -755,10 +886,10 @@
                 : '<p>Juego libre • Resultado conservado.</p>' + btn('Pedir revancha', 'rematch')),
         )
       : ''
-    return `<small>${wins[o.goal]} • ${clocks[o.clock]}</small>
+    return `<small>${wins[o.goal]} • ${clocks[o.clock]} • ${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}</small>
  <div class="mpNames">${identity(p)}${identity(q)}</div>
  <div class="mpStats">${stat('Monedas', fmt(p.money)) + stat('En armas', fmt(p.army)) + stat('Trabajando', fmt(p.work)) + stat('Por ciclo', '+' + fmt(v.e.rate))}</div>
- <p>${w.name} • ${rules(w).name} • Ronda ${v.round} ${!turns ? '• Ciclos de 5 min' : ''}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
+ <p>${esc(w.name)} • ${rules(w).name} • Ronda ${v.round} ${!turns ? '• Ciclos de 5 min' : ''}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
  ${turns && !end ? `<div class="turnCard" role="status"><b>${mine ? 'Tu turno · ' + esc(p.name) : 'Turno de ' + esc(q.name)}</b><br>${v.turnEnd ? 'Vence el ' + date(v.turnEnd) : 'Sin límite por turno'}${mine && v.used ? ' · Acción militar utilizada' : ''}</div>` : ''}
  ${q.army != null ? '<p>Inteligencia • ' + fmt(q.army) + ' soldados, ' + fmt(q.work) + ' trabajadores y ' + fmt(q.money) + ' monedas.</p>' : ''}
  ${conclusion}${report}${defenses(mine)}
@@ -814,7 +945,7 @@
         t.value === 'turn'
           ? 'Una acción militar por turno. Producís al cerrar la ronda.'
           : t.value === 'delay'
-            ? 'La producción es continua. Al vencer el plazo se aplica la defensa automática.'
+            ? 'La producción es continua. Al vencer el plazo se calcula la defensa automática; en partidas privadas se confirma al volver a abrir.'
             : 'La producción es continua y las batallas se resuelven de inmediato.'
     }
     if (t.name === 'deal') {
@@ -843,6 +974,7 @@
     let a = { type }
     if (type === 'create' || type === 'join') {
       Object.assign(a, { name: d.name, color: d.color, sigil: d.sigil })
+      if (type === 'create') a.arbiter = !!d.arbiter
       if (type === 'create')
         a.o = {
           kind: d.kind,
@@ -890,7 +1022,10 @@
         case 'logout':
           return await imperiumCloud.logout()
         case 'open':
-          return openMatch(value)
+          return openMatch(
+            value,
+            (privateGame && v?.rematch === value) || list.some((x) => x.id === value && x.private),
+          )
         case 'honors':
           return showAwards()
         case 'older':
@@ -962,7 +1097,14 @@
       remember()
     }
   })
-  for (const e of ['online', 'offline']) window.addEventListener(e, () => message(status))
+  for (const e of ['online', 'offline'])
+    window.addEventListener(e, () => {
+      message(status)
+      if (e === 'online') schedulePrivate(true)
+    })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) schedulePrivate(true)
+  })
   window.addEventListener('hashchange', () => {
     if (invitation()) open()
   })

@@ -123,7 +123,7 @@
     }
     $('#pushToggle').textContent = vault.getItem('push.token')
       ? 'Desactivar avisos en este equipo'
-      : 'Activar avisos de turno en este equipo'
+      : 'Activar avisos externos para duelos con árbitro'
     $('#pushStatus').textContent = pushStatus
     $('#pushToggle').onclick = () =>
       setPush(!vault.getItem('push.token')).catch((e) => {
@@ -460,28 +460,46 @@
   }
   function watch() {
     f.onSnapshot(collection('solo'), { includeMetadataChanges: true }, received, problem)
+    let legacy = [],
+      privateRows = []
+    function turnsChanged() {
+      const rows = [...legacy, ...privateRows]
+      const due = rows.filter((x) => x.clock === 'turn' && x.turn && x.state === 'active')
+      const fresh = due.find((x) => !turns.some((t) => t.id === x.id && t.round === x.round))
+      turns = due
+      const el = $('#turnAlert')
+      el.hidden = !due.length
+      el.textContent =
+        due.length > 1
+          ? '⚔ Tenés ' + due.length + ' turnos pendientes'
+          : '⚔ Tu turno · ' + (due[0]?.name || '')
+      if (fresh) {
+        const text = 'Te toca jugar con ' + fresh.name + ' contra ' + fresh.rival + '.'
+        toast(text)
+        if (!document.hidden && $('#duel').hidden) radio.action('join', text)
+      }
+    }
     f.onSnapshot(
       collection('matches'),
       (snap) => {
         if (snap.metadata.fromCache || changing) return
-        const rows = snap.docs.map((d) => ({ ...d.data(), id: d.id }))
-        accountHonors.verified(rows)
-        const due = rows.filter((x) => x.clock === 'turn' && x.turn && x.state === 'active')
-        const fresh = due.find((x) => !turns.some((t) => t.id === x.id && t.round === x.round))
-        turns = due
-        const el = $('#turnAlert')
-        el.hidden = !due.length
-        el.textContent =
-          due.length > 1
-            ? '⚔ Tenés ' + due.length + ' turnos pendientes'
-            : '⚔ Tu turno · ' + (due[0]?.name || '')
-        if (fresh) {
-          const text = 'Te toca jugar con ' + fresh.name + ' contra ' + fresh.rival + '.'
-          toast(text)
-          if (!document.hidden && $('#duel').hidden) radio.action('join', text)
-        }
+        legacy = snap.docs.map((d) => ({ ...d.data(), id: d.id }))
+        accountHonors.verified(legacy)
+        turnsChanged()
       },
       problem,
+    )
+    ImperiumPrivate.client(f, db, uid).watch(
+      (rows) => {
+        if (changing) return
+        privateRows = rows
+        accountHonors.verified(rows, true)
+        turnsChanged()
+      },
+      (e) => {
+        console.warn('Partidas privadas •', e.code || e.message)
+        // Las campañas individuales pueden sincronizarse aunque falten las reglas nuevas.
+      },
     )
   }
   function switchAccount(id, copy = false) {
@@ -621,7 +639,7 @@
         })
         vault.setItem('push.token', token)
       }
-      pushStatus = 'Avisos de turno activos en este equipo.'
+      pushStatus = 'Avisos con árbitro activos en este equipo.'
     }
     if (panel.open) details()
   }

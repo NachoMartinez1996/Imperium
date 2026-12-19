@@ -1,6 +1,6 @@
 {
   "name": "imperium-arbitro",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "engines": {
     "node": ">=22"
@@ -8,7 +8,9 @@
   "scripts": {
     "start": "node worker.cjs",
     "test": "node --test ../tests/duels.cjs",
-    "integration": "node integration.cjs"
+    "integration": "node integration.cjs",
+    "integration:private": "node private-test.cjs",
+    "build:private": "node ../tools/build-private.cjs"
   },
   "dependencies": {
     "firebase-admin": "14.7.0"

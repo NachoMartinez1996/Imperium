@@ -46,16 +46,19 @@ const server = http.createServer((req, res) => {
 })
 async function run() {
   const db = getFirestore(initializeApp({ projectId: 'demo-imperium' }))
-  const names = ['mobileA', 'mobileB']
+  const names = process.env.IMPERIUM_PRIVATE_TEST
+    ? ['privateMobileA', 'privateMobileB']
+    : ['mobileA', 'mobileB']
 
-  const stop = service(db).start()
+  const stop = process.env.IMPERIUM_PRIVATE_TEST ? () => {} : service(db).start()
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const url = 'http://127.0.0.1:' + server.address().port + '/'
   const b = await chromium.launch({ executablePath: process.env.IMPERIUM_CHROME })
   const pages = [],
     errors = []
   try {
-    await require('./sync-test.cjs')({ browser: b, db, url, sdk, errors })
+    if (!process.env.IMPERIUM_PRIVATE_TEST)
+      await require('./sync-test.cjs')({ browser: b, db, url, sdk, errors })
     for (const [i, name] of names.entries()) {
       const p = await b.newPage({
         viewport: { width: i ? 320 : 390, height: 800 },
@@ -79,6 +82,7 @@ async function run() {
     await a.click('[data-act="new"]')
     assert.equal(await a.inputValue('#duel [name=clock]'), 'turn')
     await a.fill('#duel [name=name]', 'Norte')
+    if (!process.env.IMPERIUM_PRIVATE_TEST) await a.check('#duel [name=arbiter]')
     await a.click('#duel form button')
     const link = await a.inputValue('#duel [readonly]')
     assert.match(link, /#duelo=[a-f0-9]{24}$/)
@@ -105,17 +109,36 @@ async function run() {
     await c.click('[data-act=accept]')
     await a.waitForFunction(() => document.querySelector('.mpStats b').textContent === '700')
     await a.waitForTimeout(450)
+    if (process.env.IMPERIUM_PRIVATE_TEST) await c.context().setOffline(true)
     await a.click('[data-act=end]')
+    if (process.env.IMPERIUM_PRIVATE_TEST) {
+      await a.waitForFunction(() =>
+        document.querySelector('.turnCard')?.textContent.includes('Turno de Sur'),
+      )
+      await c.context().setOffline(false)
+      await c.reload()
+      await c.click('#openDuel')
+      await c.click('[data-act=open]')
+    }
     await c.waitForSelector('[data-act=end]:enabled')
     await c.waitForSelector('#turnAlert:visible')
     await c.waitForFunction(
-      () => accountHonors && JSON.parse(vault.getItem('imperium.verifiedCache')).pledge?.at,
+      () =>
+        accountHonors &&
+        JSON.parse(
+          vault.getItem(
+            window.person.startsWith('private') ? 'imperium.privateHonors' : 'imperium.verifiedCache',
+          ),
+        )?.pledge?.at,
     )
     assert.match(await c.locator('.turnCard').innerText(), /Tu turno/)
     await page(c, 5)
     await c.click('[data-act=honors]')
     await c.selectOption('#honorCategory', 'Diplomacia')
-    assert.match(await c.locator('#honorList').innerText(), /En línea · Validado/i)
+    assert.match(
+      await c.locator('#honorList').innerText(),
+      process.env.IMPERIUM_PRIVATE_TEST ? /En línea · Privado/i : /En línea · Validado/i,
+    )
     await c.evaluate(() => dialog.close())
     await page(c, 1)
     await c.fill('[name=units]', '5')
