@@ -63,6 +63,7 @@
     v,
     match = '',
     panel = 0,
+    estateCategory = 'Todas',
     selected = 0,
     screen = 'lobby',
     archive = [],
@@ -328,6 +329,7 @@
     privateGame = isPrivate
     screen = 'match'
     panel = 0
+    estateCategory = 'Todas'
     selected = 0
     status = ''
     drawMP()
@@ -657,19 +659,25 @@
     const description=b=>powered?P.describe(b,x=>rentIncome(x,r),v.p.n,5):'Renta por ciclo: '+fmt(rentIncome(b,r))
     const net=powered?P.grid(w.zones.flatMap(t=>t.props).filter(b=>(b.tenant??b.owner)===v.i),b=>rentIncome(b,r),v.p.auto,v.p.n,v.starterPower||0):null
     const status=b=>!powered?'':b.paused?'Suspendida':net.offline.has(b)?'Sin energía':net.online.has(b)?'Operativa':'Inactiva'
-    return choice('Colonia','sector',Object.fromEntries(w.zones.flatMap((t,k)=>t.owner===v.i?[[k,t.name+' • '+t.props.length+'/3']]:[])),selected)+
+    const owned=z.props.map(b=>'<article class="owned"><div class="row"><h3>'+icon(b.kind)+props[b.kind][0]+' · Nivel '+b.level+'</h3>'+(powered?'<b>'+status(b)+'</b>':'')+'</div><p>'+description(b)+'</p>'+
+      (b.legacyPower?'<small>Autonomía de transición: '+b.legacyPower+' ⚡ solo para esta propiedad.</small>':'')+
+      (b.tenant!=null?'<p>Alquiler entre imperios hasta la ronda '+b.until+'</p>':
+        '<div class="propertyButtons">'+
+        (!powered||P.isLease(b.kind)?btn(b.rent?'Finalizar alquiler':'Alquilar','rent',b.id,!mine):'')+
+        (powered?btn(b.paused?'Reactivar':'Suspender','powerPause',b.id,!mine)+(!P.isGenerator(b.kind)?btn('Prioridad: '+['Alta','Normal','Baja'][b.priority??1],'powerPriority',b.id,!mine):''):'')+
+        btn('Vender · '+fmt(Math.floor(b.invested*.8)),'sell',b.id,!mine,'sale')+'</div>'+
+        (b.level<3?btn('Mejorar · '+fmt(upgradePrice(b,r))+' monedas <span>'+description({...b,level:b.level+1})+'</span>',powered?'upgradePreview':'upgrade',b.id,!mine,'upgrade'):'<p>Nivel máximo alcanzado</p>'))+'</article>').join('')
+    return choice('Colonia','sector',Object.fromEntries(w.zones.flatMap((t,k)=>t.owner===v.i?[[k,t.name+' · '+t.props.length+'/3']]:[])),selected)+
       (z.owner!==v.i?'<p>Elegí un sector propio.</p>':
-        (powered?'<p>⚡ '+v.e.supply+' disponibles · '+v.e.requested+' requeridas · '+v.e.inactive+' sin energía.</p>'+btn('Presupuesto de mejoras masivas','bulkPreview','',!mine):'')+
-        z.props.map(b=>card(props[b.kind][3]+' '+props[b.kind][0]+' • Nivel '+b.level,
-          '<p>'+description(b)+(powered?' · '+status(b):'')+'</p>'+
-          (b.tenant!=null?'Alquiler entre imperios hasta la ronda '+b.until:row(
-            ...(!powered||P.isLease(b.kind)?[btn(b.rent?'Cancelar alquiler':'Alquilar','rent',b.id,!mine)]:[]),
-            ...(powered?[btn(b.paused?'Reactivar':'Suspender','powerPause',b.id,!mine),...(!P.isGenerator(b.kind)?[btn('Prioridad: '+['Alta','Normal','Baja'][b.priority??1],'powerPriority',b.id,!mine)]:[])]:[]),
-            btn(b.level===3?'Nivel máximo':'Mejorar • '+fmt(upgradePrice(b,r)),powered?'upgradePreview':'upgrade',b.id,!mine||b.level===3),
-            btn('Vender • '+fmt(Math.floor(b.invested*.8)),'sell',b.id,!mine)
-          )))).join('')+
-        (z.props.length<3?form('build',choice('Nueva propiedad • costo y beneficio','kind',props.slice(0,powered?props.length:18).map(([label],k)=>label+' • '+fmt(propertyCost(k,r))+' · '+description({kind:k,level:1}))),powered?'Revisar construcción':'Construir',!mine):''))
+        '<small>'+esc(w.name)+' · '+esc(r.name)+' · Tarifas locales</small><h2>'+z.props.length+' de 3 terrenos</h2>'+
+        (powered?'<p>Las viviendas y comercios se alquilan; las centrales, fábricas, bancos, centros de investigación y academias funcionan automáticamente. Mejorá hasta el nivel 3. Si vendés, recuperás el 80 % de lo invertido.</p>'+
+          '<div class="bulk">'+btn('Presupuesto de mejoras masivas','bulkPreview','',!mine)+'</div>':'<p>Economía clásica: las propiedades generan alquileres y se pueden mejorar hasta el nivel 3.</p>')+
+        owned+
+        (z.props.length<3?'<h3>Nueva construcción</h3>'+propertyCatalog({r,chosen:estateCategory,description,limit:powered?props.length:18,
+        selector:'id="mpCategory" name="estateCategory"',
+        button:(i,price)=>btn('Construir · '+fmt(price)+' monedas','buildCatalog',i,!mine||price>v.p.money,'wide')}):''))
   }
+
   function propertyQuote(type,id){
     const w=v.world,r=rules(w),P=ImperiumPower,original=w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===v.i)
     const own=original.map(b=>({...b}))
@@ -949,6 +957,10 @@
   })
   root.addEventListener('change', (e) => {
     const t = e.target
+    if (t.name === 'estateCategory') {
+      estateCategory=t.value
+      return drawMP()
+    }
     if (t.name === 'sector') {
       selected = +t.value
       drawMP()
@@ -1107,6 +1119,9 @@
           $('#confirmMigration').onclick=()=>{dialog.close();send({type,enabled})}
           return
         }
+        case 'buildCatalog':
+          if(v.o.power)return propertyQuote('build',+value)
+          return send({type:'build',zone:selected,kind:+value})
         case 'bulkPreview':
           return propertyQuote('bulk')
         case 'upgradePreview':

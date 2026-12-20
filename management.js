@@ -1,18 +1,25 @@
 // Gestión local de edificios. Los presupuestos no modifican el guardado.
 let category='Todas'
-function catalog(){
-  const r=rules(estateWorld())
-  const choices=['Todas',...categories]
-  const order=props.map((_,i)=>i).filter(i=>category==='Todas'||props[i][4]===category)
+// El mismo catálogo visual para campañas individuales y multijugador.
+// Cada modalidad aporta sus propios precios, producción y manejadores de órdenes.
+function propertyCatalog({r,chosen,description,button,selector,limit=props.length}){
+  const available=props.slice(0,limit)
+  const choices=['Todas',...new Set(available.map(p=>p[4]))]
+  const order=available.map((_,i)=>i).filter(i=>chosen==='Todas'||props[i][4]===chosen)
     .sort((a,b)=>props[a][1]-props[b][1])
-  return '<label class="row">Categoría<select id="category" onchange="category=this.value;draw()">'+
-    choices.map(c=>'<option '+(c===category?'selected':'')+'>'+c+'</option>').join('')+'</select></label>'+
+  return '<label class="row">Categoría<select '+selector+'>'+
+    choices.map(c=>'<option '+(c===chosen?'selected':'')+'>'+c+'</option>').join('')+'</select></label>'+
     '<div class="catalog">'+order.map(i=>{
       const [name,,,,group]=props[i],price=propertyCost(i,r)
-      const schedule=[1,2,3].map(level=>'N'+level+' · '+propertyDescription({kind:i,level})).join('<br>')
+      const schedule=[1,2,3].map(level=>'N'+level+' · '+description({kind:i,level})).join('<br>')
       return '<article><small>'+group+'</small><h3>'+icon(i)+name+'</h3><p>'+schedule+'</p>'+
-        '<button class="wide" onclick="confirmProperty('+i+')">Construir · '+fmt(price)+' monedas</button></article>'
+        button(i,price)+'</article>'
     }).join('')+'</div>'
+}
+function catalog(){
+  return propertyCatalog({r:rules(estateWorld()),chosen:category,description:b=>propertyDescription(b),
+    selector:'id="category" onchange="category=this.value;draw()"',
+    button:(i,price)=>'<button class="wide" onclick="confirmProperty('+i+')">Construir · '+fmt(price)+' monedas</button>'})
 }
 function planUpgrades(worlds,budget,only){
   const items=[]

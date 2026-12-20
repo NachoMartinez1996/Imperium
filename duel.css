@@ -234,3 +234,14 @@
 #duel #mpForces .roster div { min-width: 0; }
 #duel #mpForces .propertyButtons button { min-width: 0; }
 #duel #mpForces .primary { width: 100%; }
+
+/* Catálogo y propiedades con los mismos componentes de las campañas. */
+#duel .catalog article { margin: 0; background: var(--soft); }
+#duel .catalog article h3 { margin: 4px 0 8px; }
+#duel .owned { background: var(--soft); }
+#duel .owned .upgrade { width: 100%; }
+#duel #mpCategory { width: auto; min-width: 130px; max-width: 70%; }
+@media(max-width:560px){
+  #duel .catalog article { padding: 9px; }
+  #duel .catalog article button { font-size: 12px; padding-inline: 4px; }
+}

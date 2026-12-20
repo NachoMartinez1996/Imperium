@@ -8,6 +8,8 @@ Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" par
 
 ## Campañas individuales
 
+**Novedad de 3.0.4.** Catálogo por categoría compartido entre partidas individuales y multijugador, con las prestaciones de cada nivel y tarjetas de propiedades coherentes.
+
 **Novedad de 3.0.3.** En multijugador, el resumen de recursos acompaña el desplazamiento y Ejército distingue los efectivos en armas, trabajadores y reservas. Movilización y reclutamiento funcionan como en individual.
 
 **Novedad de 3.0.2.** Las nuevas campañas comienzan con 4 unidades de capacidad eléctrica básica por imperio y mundo; las existentes se conservan.

@@ -1,3 +1,11 @@
+# Imperium 3.0.4 · Catálogo de propiedades compartido
+
+- La campaña individual y el multijugador utilizan un único renderizador de catálogo, con ocho categorías, tarjetas, iconos, costos y prestaciones por nivel. Se conserva el filtro en cada encuentro durante las actualizaciones; las partidas de economía clásica mantienen su catálogo de 18 propiedades. Las propiedades adquiridas usan las tarjetas y los controles de la campaña individual, conservando sus alquileres y operaciones entre jugadores.
+- Criterio de UX: compartir interfaz para mecánicas equivalentes; agregar diferencias únicamente cuando una modalidad las necesita (turnos, diplomacia, defensa, sincronización y ritmo de producción). No se modifican recursos, guardados ni Firebase.
+- Pruebas: 28 del motor; categorías y construcción solar en dos móviles simulados con Firestore, cambio de tema y ausencia de desbordamiento, conservación del filtro tras orden confirmada, campañas y actualización PWA. Pendiente verificación física.
+
+---
+
 # Imperium 3.0.3 · Ejército y recursos visibles en multijugador
 
 - Resumen de recursos fijo al desplazarse, con el aviso de conexión integrado sin solapamiento. Ejército con el mismo componente de efectivos que en campaña individual, total con reservas propias, reclutamiento separado y movilización completa o parcial. Se conservan los campos al recibir actualizaciones y se calculan límites y precios con el saldo confirmado. No cambia el modelo de datos ni Firebase.
