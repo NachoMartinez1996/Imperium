@@ -460,8 +460,11 @@ function rent(i){
   announce(p.rent?'rent':'release',p.rent?'Alquiler confirmado en '+z.name+'. '+building+' genera '+fmt(rentIncome(p,rules(estateWorld())))+' monedas por minuto.'
     :'Contrato finalizado en '+z.name+'. '+building+' vuelve a estar disponible.')
 }
+function militaryRoster(armed,workers,reserved=0){
+  return '<div class="roster forces"><div>En armas<b>'+fmt(armed)+'</b></div><div>Trabajando<b>'+fmt(workers)+'</b></div>'+(reserved?'<div>En expedición o apoyo<b>'+fmt(reserved)+'</b></div>':'')+'</div>'
+}
 function troops(){
-  return '<small>Movilización</small><h2>'+soldiers(s.total)+'</h2><div class="roster forces"><div>En armas<b>'+fmt(army())+'</b></div><div>Trabajando<b>'+fmt(s.workers)+'</b></div></div>'+
+  return '<small>Movilización</small><h2>'+soldiers(s.total)+'</h2>'+militaryRoster(army(),s.workers)+
     '<p>Tu ejército produce '+fmt(rules().workers*s.workers)+' monedas por minuto.</p>'+
     '<label class="row" for="amount">Cantidad a movilizar<input id="amount" inputmode="numeric" type="text" maxlength="15" value="10" oninput="checkAmount()"></label>'+
     '<div class="propertyButtons"><button id="recall" onclick="transfer(-1)">Retirar</button><button id="assign" onclick="transfer(1)">Asignar</button>'+

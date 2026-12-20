@@ -312,7 +312,7 @@
         privateServerMono = performance.now()
         more = !!result.more
         if (more) message(result.error)
-        else if (status.startsWith('Recuperando tiempo')) message('Tiempo pendiente acreditado.')
+        else if (status.startsWith('Recuperando tiempo') || status.startsWith('No se pudo actualizar el tiempo')) message('Tiempo pendiente acreditado.')
       } catch (e) {
         if (!(e instanceof ImperiumEngine.Invalid))
           message('No se pudo actualizar el tiempo. Se recuperará al reconectar.')
@@ -339,6 +339,7 @@
       const draft = document.activeElement?.closest('#duel form')
       const filled = draft && Object.fromEntries(new FormData(draft))
       const field = document.activeElement?.name
+      const militaryFocus=document.activeElement?.closest('#mpForces')&&field
       if (!v || v.p.n !== next.p.n || (!v.world && next.world)) {
         selected = next.world?.zones.findIndex((z) => z.owner === next.i) ?? 0
         selected = Math.max(0, selected)
@@ -368,6 +369,7 @@
           updated.elements.namedItem(field)?.focus({ preventScroll: true })
         }
       }
+      if(militaryFocus)query('#mpForces [name="'+militaryFocus+'"]')?.focus({preventScroll:true})
       remember()
       if (privateGame) schedulePrivate(first)
     }
@@ -588,7 +590,7 @@
                 : form(
                     'attack',
                     (aid ? '<p>Participarán también ' + aid.n + ' soldados aliados.</p>' : '') +
-                      amount('Soldados a enviar', 'n', Math.min(p.army, 100)) +
+                      '<p>En armas: <b>'+fmt(p.army)+'</b> disponibles para enviar.</p>' + amount('Soldados a enviar', 'n', Math.min(p.army, 100),1,Math.max(1,p.army)) +
                       (opponent
                         ? ''
                         : '<label><input type="checkbox" name="offer" checked> Ofrecer rendición antes del combate</label>'),
@@ -610,16 +612,21 @@
   function forces(mine) {
     const { p, e } = v
     const academyCard=v.o.power?card('🎖 Academia militar','<p>'+fmt(e.size)+' soldados por '+(v.o.clock==='turn'?'ronda':'5 minutos')+' con las redes activas. Sin pagos por curso.</p>'+(e.legacySoldiers?'<p>'+fmt(e.legacySoldiers)+' proceden de colonias anteriores.</p>':'')+btn(p.auto?'Pausar formación automática':'Activar formación automática','auto','',!mine)):null
+    const reserved=[...v.pending,...v.support].filter(x=>x.from===v.i).reduce((sum,x)=>sum+x.n,0)
     return (
-      card(
-        'Movilización',
-        amount('Soldados', 'units', 10) +
-          row(
-            btn('Reclutar • ' + e.unit + ' c/u', 'recruit', '', !mine),
-            btn('A trabajar', 'work', '', !mine),
-            btn('Retirar', 'recall', '', !mine),
-          ),
-      ) +
+      '<section id="mpForces" data-match="'+esc(match)+'" data-can-act="'+mine+'">'+
+      '<article><small>Movilización</small><h2 id="mpArmyTotal">'+soldiers(p.army+p.work+reserved)+'</h2>'+
+      militaryRoster(p.army,p.work,reserved)+
+      '<p>Los trabajadores generan '+fmt(p.work*rules(v.world).workers)+' monedas base por '+(v.o.clock==='turn'?'ronda':'ciclo')+'.</p>'+
+      amount('Cantidad a movilizar','mobilize',10)+
+      '<div class="propertyButtons">'+btn('Retirar','recall')+btn('Asignar','work')+
+      btn('Todos en armas','recallAll','',!mine||!p.work)+btn('Todos a trabajar','workAll','',!mine||!p.army)+'</div>'+
+      '<p id="mpAmountHelp"></p></article>'+
+      '<article><h3>Reclutamiento</h3><p>'+fmt(e.unit)+' monedas por soldado.</p>'+
+      amount('Soldados','units',10,1,1000000)+
+      row(btn('100','setUnits',100),btn('500','setUnits',500),btn('Máx.','setUnits','max'))+
+      btn('Reclutar','recruit','',!mine,'primary wide')+'<p id="mpRecruitHelp"></p></article>'+
+      '</section>'+
       card(
         'Defensa automática',
         choice(
@@ -871,7 +878,7 @@
       : ''
     return `<small>${wins[o.goal]} • ${clocks[o.clock]} • ${o.fog===true?'Con niebla • ':o.fog===false?'Sin niebla • ':''}${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}</small>
  <div class="mpNames">${identity(p)}${identity(q)}</div>
- <div class="mpStats">${stat('Monedas', fmt(p.money)) + stat('En armas', fmt(p.army)) + stat('Trabajando', fmt(p.work)) + stat('Por ciclo', '+' + fmt(v.e.rate))}</div>
+ <section class="mpResourceBar" aria-label="Tus recursos"><div class="mpStats">${stat('Monedas', fmt(p.money)) + stat('En armas', fmt(p.army)) + stat('Trabajando', fmt(p.work)) + stat(turns?'Por ronda':'Por 5 min', '+' + fmt(v.e.rate))}</div><div id="mpStatus" role="status"></div></section>
  ${o.power?'<section class="powerStatus"><b>⚡ '+v.e.supply+' disponibles · '+v.e.used+' / '+v.e.requested+' requeridas</b><span>Balance '+(v.e.balance>=0?'+':'')+v.e.balance+' · '+v.e.size+' soldados por ciclo'+(v.e.inactive?' · ⚠ '+v.e.inactive+' instalaciones sin energía':'')+'</span></section>':'<p>Economía clásica · partida anterior a la actualización.</p>'+(!end?btn(v.powerVotes?.[v.i]?'Retirar consentimiento de actualización':'Actualizar economía (requiere acuerdo mutuo)','powerMigrate')+(v.powerVotes?.[1-v.i]?'<p>Tu compañero ya aceptó.</p>':''):'')}
  <p>${esc(w.name)} • ${rules(w).name} • Ronda ${v.round} ${!turns ? '• Ciclos de 5 min' : ''}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
  ${turns && !end ? `<div class="turnCard" role="status"><b>${mine ? 'Tu turno · ' + esc(p.name) : 'Turno de ' + esc(q.name)}</b><br>${v.turnEnd ? 'Vence el ' + date(v.turnEnd) : 'Sin límite por turno'}${mine && v.used ? ' · Acción militar utilizada' : ''}</div>` : ''}
@@ -898,6 +905,9 @@
   }
   function drawMP() {
     if (root.hidden) return
+    const previous=query('#mpForces')
+    const draft=previous?.dataset.match===match&&panel===1?Object.fromEntries(['units','mobilize'].map(name=>[name,previous.querySelector('[name="'+name+'"]').value])):null
+    const activeBoard=user&&allowed&&screen==='match'&&v?.world
     const content = !user
       ? '<p>Usá tu cuenta de Google para acceder a tus partidas desde otro dispositivo. También se sincronizan las campañas individuales.</p>' +
         btn(f ? 'Entrar con Google' : 'Reintentar conexión', f ? 'login' : 'retry', '', '', 'mpAccent')
@@ -909,9 +919,34 @@
             ? setup(screen === 'join')
             : lobby()
     root.innerHTML = `<div class="mpRow">${btn('‹ Campañas', 'exit')}${user && allowed ? btn('Mis duelos', 'lobby') : ''}${user ? btn('Salir de Google', 'logout') : ''}</div>
- <h2>⚔ ${v ? kinds[v.o.kind] : 'Duelo de imperios'}</h2><div id="mpStatus" role="status"></div>${content}`
+ <h2>⚔ ${v ? kinds[v.o.kind] : 'Duelo de imperios'}</h2>${activeBoard?'':'<div id="mpStatus" role="status"></div>'}${content}`
+    if(draft&&query('#mpForces'))for(const [name,value] of Object.entries(draft))query('[name="'+name+'"]').value=value
+    updateMPForces()
     message(status)
   }
+  function updateMPForces(){
+    const section=query('#mpForces')
+    if(!section||!v)return
+    const {p,e}=v,mine=section.dataset.canAct==='true'
+    const n=Number(query('[name=mobilize]').value),r=Number(query('[name=units]').value)
+    const valid=x=>Number.isSafeInteger(x)&&x>0
+    const assign=Math.min(p.army,1000000-p.work)
+    const affordable=Math.min(1000000,Math.floor(p.money/e.unit))
+    for(const [action,label,max] of [['work','Asignar',assign],['recall','Retirar',p.work]]){
+      const b=query('[data-act='+action+']')
+      b.disabled=!mine||!valid(n)||n>max
+      b.textContent=label+(valid(n)?' '+fmt(n):'')
+    }
+    query('[data-act=workAll]').disabled=!mine||!p.army||p.army>assign
+    const recruit=query('[data-act=recruit]')
+    recruit.disabled=!mine||!valid(r)||r>affordable
+    recruit.textContent=valid(r)?'Reclutar '+fmt(r)+' · '+fmt(r*e.unit)+' monedas':'Reclutar'
+    query('#mpRecruitHelp').textContent='Podés reclutar hasta '+fmt(affordable)+' soldados con tu saldo confirmado.'
+    query('#mpAmountHelp').textContent='Podés asignar hasta '+fmt(assign)+' y retirar hasta '+fmt(p.work)+'.'
+  }
+  root.addEventListener('input',e=>{
+    if(e.target.closest('#mpForces'))updateMPForces()
+  })
   root.addEventListener('change', (e) => {
     const t = e.target
     if (t.name === 'sector') {
@@ -1039,7 +1074,8 @@
               0,
               v.world.zones.findIndex((z) => z.owner === v.i),
             )
-          return drawMP()
+          drawMP()
+          return window.scrollTo(0,0)
         case 'sector':
           selected = +value
           return drawMP()
@@ -1049,12 +1085,20 @@
           return send({ type, policy: query('[name=policy]').value })
         case 'auto':
           return send({ type, enabled: !v.p.auto })
+        case 'setUnits':
+          query('[name=units]').value=value==='max'?Math.max(1,Math.min(1000000,Math.floor(v.p.money/v.e.unit))):+value
+          updateMPForces()
+          return
+        case 'recallAll':
+          return send({type:'work',n:v.p.work,recall:true})
+        case 'workAll':
+          return send({type:'work',n:v.p.army,recall:false})
         case 'recruit':
         case 'recall':
         case 'work':
           return send({
             type: type === 'recall' ? 'work' : type,
-            n: +query('[name=units]').value,
+            n: +query(type==='recruit'?'[name=units]':'[name=mobilize]').value,
             recall: type === 'recall',
           })
         case 'powerMigrate': {

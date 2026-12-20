@@ -146,9 +146,6 @@
   accent-color: var(--a);
 }
 #mpStatus:not(:empty) {
-  position: sticky;
-  top: 6px;
-  z-index: 2;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--field);
@@ -209,3 +206,31 @@
     font-size: 13px;
   }
 }
+
+/* Los recursos acompañan la navegación, sin un aviso flotante que los tape. */
+#duel .mpResourceBar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 5px 0;
+  background: var(--field);
+}
+#duel .mpResourceBar .mpStats div {
+  padding: 6px 8px;
+  min-width: 0;
+}
+#duel .mpResourceBar .mpStats b {
+  color: var(--a);
+  font-size: 16px;
+}
+#duel .mpResourceBar .mpStats div:first-child b { color: var(--gold); }
+#duel .mpResourceBar #mpStatus:not(:empty) {
+  margin: 4px 0 0;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+#duel #mpForces h2 { margin: 4px 0 10px; }
+#duel #mpForces .forces b { color: var(--a); }
+#duel #mpForces .roster div { min-width: 0; }
+#duel #mpForces .propertyButtons button { min-width: 0; }
+#duel #mpForces .primary { width: 100%; }

@@ -1,3 +1,10 @@
+# Imperium 3.0.3 · Ejército y recursos visibles en multijugador
+
+- Resumen de recursos fijo al desplazarse, con el aviso de conexión integrado sin solapamiento. Ejército con el mismo componente de efectivos que en campaña individual, total con reservas propias, reclutamiento separado y movilización completa o parcial. Se conservan los campos al recibir actualizaciones y se calculan límites y precios con el saldo confirmado. No cambia el modelo de datos ni Firebase.
+- Pruebas: 28 del motor, Chromium (12 campañas y Odisea de 40 mundos), actualización offline desde 2.1 y dos móviles simulados de 320/390 px con Firebase emulado, comprobando el resumen fijo, los límites, asignación, retirada, total, reclutamiento y recarga. Pendiente prueba en móviles físicos.
+
+---
+
 # Imperium 3.0.2 · Energía de arranque
 
 - Cuatro unidades de capacidad básica en campañas nuevas, por imperio y mundo; igualdad entre jugadores, incluso en invitaciones abiertas. El marcador de creación se conserva en guardados, copias, sincronización y viajes. Sin otorgar energía retroactiva ni cambiar la economía de la IA.
