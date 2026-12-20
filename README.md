@@ -8,6 +8,8 @@ Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" par
 
 ## Campañas individuales
 
+**Novedad de 3.1.1.** Confirmación obligatoria antes de vender inmuebles, con cancelación y consecuencias de la venta tanto en individual como en multijugador.
+
 **Novedad de 3.1.0.** Ampliá cualquier territorio propio comprando terrenos adicionales a precios progresivos; conservá las propiedades existentes y utilizá las parcelas liberadas al vender.
 
 **Novedad de 3.0.4.** Catálogo por categoría compartido entre partidas individuales y multijugador, con las prestaciones de cada nivel y tarjetas de propiedades coherentes.

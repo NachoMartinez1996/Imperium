@@ -142,9 +142,9 @@ function keepInArms(remaining){
 }
 function toast(msg){$('#notice').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#notice').textContent='',4200)}
 dialog.addEventListener('close',()=>{if(!dialog.open)dialog.replaceChildren()})
-function modal(body){
+function modal(body,closeLabel="Cerrar"){
 const reader=radio.read?'<button class="reader" type="button" aria-label="Leer en voz alta">Leer</button>':''
-dialog.innerHTML=reader+body+'<button style="width:100%;margin-top:10px" onclick="dialog.close()">Cerrar</button>';const h=dialog.querySelector('h2')
+dialog.innerHTML=reader+body+'<button style="width:100%;margin-top:10px" onclick="dialog.close()">'+closeLabel+'</button>';const h=dialog.querySelector('h2')
 if(h){h.id='dialogTitle';dialog.setAttribute('aria-labelledby',h.id)}
 dialog.showModal();dialog.scrollTop=0}
 function help(){
@@ -400,22 +400,39 @@ function confirmExpansion(){
     sync();announce('buy','Terreno adicional adquirido en '+z.name+'.')
   }
 }
-function offerSale(i){
-  const z=estateZone(),p=z.props[i]
-  if(!p||z.owner!==1||s.end||dialog.open)return
+// El mismo diálogo de venta en todas las modalidades. Cancelar es la acción inicial.
+function saleWarning(p,r,powered,period){
+  const P=ImperiumPower
+  if(powered&&P.isGenerator(p.kind))return 'Perderás '+fmt(P.output(p))+' unidades de capacidad instalada; otras instalaciones podrían quedar sin energía.'
+  if(powered&&p.kind===17)return 'La academia dejará de formar soldados. Los efectivos ya formados se conservan.'
+  if(powered&&p.kind===21)return 'Perderás el beneficio de investigación de esta instalación.'
+  if(p.rent)return 'Finalizará el alquiler de esta propiedad y su ingreso de '+fmt(rentIncome(p,r))+' monedas '+period+'.'
+  if(powered&&P.isEconomic(p.kind)&&!P.isLease(p.kind))return 'Dejarás de recibir la producción económica de esta instalación.'
+  return ''
+}
+function propertySaleDialog(zone,p,warning,confirm){
+  if(dialog.open)return
   const price=resale(p)
-  const rentWarning=p.rent?' Finaliza el contrato y dejás de recibir '+fmt(rentIncome(p,rules(estateWorld())))+' monedas por minuto.':''
-  modal('<small>Venta · '+z.name+'</small><h2>'+props[p.kind][0]+' · Nivel '+p.level+'</h2><p>Recibís <b>'+fmt(price)+' monedas</b> (80 % de la inversión, incluidas las mejoras) y liberás un terreno.'+rentWarning+'</p>'+
-    '<button class="primary" id="confirmSale">Confirmar venta</button>')
-  $('#confirmSale').onclick=()=>{
-    if(!dialog.open||estateZone()!==z||z.owner!==1||z.props[i]!==p||s.end)return
+  modal('<small>Venta · '+zone+'</small><h2>¿Vender '+props[p.kind][0]+'?</h2><p>Nivel '+p.level+' · Recibirás <b>'+fmt(price)+' monedas</b> (80 % de la inversión). Liberarás un terreno, pero perderás el edificio y sus mejoras.</p>'+(warning?'<p>'+warning+'</p>':'')+
+    '<button class="primary sale" id="confirmSale">Confirmar venta · '+fmt(price)+' monedas</button>','Cancelar')
+  dialog.lastElementChild.focus()
+  $('#confirmSale').onclick=confirm
+}
+function offerSale(i){
+  const game=s,w=estateWorld(),z=estateZone(),p=z.props[i]
+  if(!p||z.owner!==1||s.end||dialog.open)return
+  const price=resale(p),signature=JSON.stringify(p)
+  propertySaleDialog(z.name,p,saleWarning(p,rules(w),true,'por minuto'),()=>{
+    if(!dialog.open||s!==game||estateWorld()!==w||estateZone()!==z||z.owner!==1||z.props[i]!==p||s.end)return
+    if(refreshSlot(mode))return changedElsewhere(mode)
+    if(JSON.stringify(p)!==signature){dialog.close();return toast('La propiedad cambió. Revisá la venta nuevamente.')}
     dialog.close()
     settle()
     z.props.splice(i,1)
     s.money+=price;s.stats.sold+=price;s.stats.sales++
     const text='Vendiste '+props[p.kind][0]+' en '+z.name+' por '+fmt(price)+' monedas.'
     log(text);sync();announce('rent',text)
-  }
+  })
 }
 function estate(){
   const world=estateWorld()

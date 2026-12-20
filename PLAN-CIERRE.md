@@ -1,3 +1,10 @@
+# Imperium 3.1.1 · Confirmación de venta
+
+- Un único diálogo de confirmación para vender propiedades en individual y multijugador, con nombre, nivel, precio del 80 %, efecto según el tipo de instalación y foco inicial en Cancelar. No se envía ninguna orden al abrir o cancelar. Antes de confirmar se comprueba que la propiedad y el contexto siguen siendo los mismos; se mantiene la validación transaccional existente. No cambia el formato de datos, las reglas ni Firebase.
+- Pruebas: 30 casos del motor, cancelación y confirmación de venta en Chromium (individual y móvil multijugador contra Firestore emulado), recarga y actualización PWA. Pendiente comprobar en dispositivos físicos.
+
+---
+
 # Imperium 3.1.0 · Ampliaciones territoriales
 
 - Terrenos iniciales: 3; ampliación de un terreno por vez con precio cuadrático sobre Mercado orbital local, hasta una cota técnica de 30 por sector y 2.400 adicionales por campaña individual. No se modifican las partidas existentes hasta adquirir una ampliación. Capacidad ligada al territorio, conserva parcelas al vender inmuebles; validación de copias y transferencia, precios calculados por motor y acción transaccional privada. Catálogo y panel de ampliación común a ambas modalidades. IA utiliza capacidad disponible, sin nuevas compras automáticas de parcelas.

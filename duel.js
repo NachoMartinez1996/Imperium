@@ -685,6 +685,20 @@
     modal('<small>Ampliación · '+esc(z.name)+'</small><h2>Comprar un terreno adicional</h2>'+pairs([['Terrenos actuales',capacity],['Después de ampliar',capacity+1],['Costo',price],['Saldo restante',v.p.money-price]])+'<p>La ampliación no incluye el edificio y queda vinculada al territorio.</p><button class="primary" id="confirmMPExpansion" '+(price>v.p.money?'disabled':'')+'>Confirmar · '+fmt(price)+' monedas</button>')
     $('#confirmMPExpansion').onclick=()=>{dialog.close();if(match!==id||v.rev!==rev||selected!==zone)return message('La partida cambió. Revisá el presupuesto.');send({type:'expand',zone})}
   }
+  function saleQuote(id){
+    const zone=selected,matchId=match,w=v.world,worldNumber=v.p.n,z=w.zones[zone],owner=v.i
+    const b=z.props.find(x=>x.id===id)
+    if(!b||z.owner!==owner||b.owner!==owner||b.tenant!=null||v.state!=='active'||dialog.open)return
+    const signature=JSON.stringify(b)
+    propertySaleDialog(esc(z.name),b,saleWarning(b,rules(w),v.o.power,v.o.clock==='turn'?'por ronda':'por ciclo'),()=>{
+      if(!dialog.open)return
+      dialog.close()
+      const current=v?.world?.zones[zone],item=current?.props.find(x=>x.id===id)
+      if(root.hidden||match!==matchId||v?.p.n!==worldNumber||v?.i!==owner||v?.state!=='active'||current?.owner!==owner||
+         (v.o.clock==='turn'&&v.turn!==owner)||!item||JSON.stringify(item)!==signature)return message('La partida o la propiedad cambió. Revisá la venta nuevamente.')
+      send({type:'sell',id,zone})
+    })
+  }
   function propertyQuote(type,id){
     const w=v.world,r=rules(w),P=ImperiumPower,original=w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===v.i)
     const own=original.map(b=>({...b}))
@@ -1135,9 +1149,10 @@
           return propertyQuote('bulk')
         case 'upgradePreview':
           return propertyQuote('upgrade',+value)
+        case 'sell':
+          return saleQuote(+value)
         case 'powerPause':
         case 'powerPriority':
-        case 'sell':
         case 'rent':
         case 'upgrade':
           return send({ type, id: +value, zone: selected })
