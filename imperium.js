@@ -176,6 +176,7 @@ for(let t of [0,2.85,4.1]){ctx.save();ctx.rotate(-.45);ctx.beginPath();ctx.arc(3
 const difficulty=game=>rules(game).name
 function slotStatus(game){
   if(!game)return 'Sin iniciar'
+  if(game.abandoned)return 'Abandonada'
   if(game.invasion)return 'En defensa'
   if(victory(game))return game.shuttle?'Listo para viajar':'Victoria'
   if(game.end)return 'Derrota'
@@ -187,7 +188,7 @@ function card(name,i){
     ['Mapamundi con regiones reales','Fronteras fijas de Nerea','Un mapa nuevo en cada campaña','40 mundos · Dificultad progresiva'][i]
   return '<button class="choice '+(mode===i?'on':'')+'" data-world="'+i+'" aria-pressed="'+(mode===i)+'" onclick="chooseWorld('+i+')">'+
     '<i aria-hidden="true">'+['◎','◈','⚄','✧'][i]+'</i><span>'+name+'<small>'+details+'</small></span>'+
-    '<em class="'+(!game?'empty':victory(game)?'won':!game.end?'active':'lost')+'">'+slotStatus(game)+'</em></button>'
+    '<em class="'+(!game?'empty':game.abandoned?'lost':victory(game)?'won':!game.end?'active':'lost')+'">'+slotStatus(game)+'</em></button>'
 }
 
 function difficultyPicker(){
@@ -217,9 +218,11 @@ function home(){
   document.body.classList.remove('playing')
   modes.forEach((_,i)=>refreshSlot(i))
   const game=slots[mode]
-  const actions=game?
+  const actions=game?.abandoned?
+    '<p>Campaña abandonada. Su último guardado se conserva hasta iniciar otra campaña de este tipo.</p>'+difficultyPicker()+'<button class="primary" id="newWorld" onclick="start()">Nueva campaña · '+modes[mode]+'</button>':
+    game?
     '<button class="primary" id="continueWorld" onclick="resume()">'+(game.outcome==='defeat'?'Ver resultado':'Continuar')+' · '+modes[mode]+'</button>'+
-    '<button class="restart" id="newWorld" onclick="start()">Nueva campaña en '+modes[mode]+'</button>':
+    '<button class="restart" id="newWorld" onclick="start()">Nueva campaña en '+modes[mode]+'</button><button class="wide sale" id="abandonWorld" onclick="abandonCampaign()">Abandonar campaña</button>':
     difficultyPicker()+'<button class="primary" id="newWorld" onclick="start()">Nueva campaña · '+modes[mode]+'</button>'
   main.innerHTML='<section id="home"><canvas aria-hidden="true" width="700" height="700"></canvas><div>'+
     '<small>Año 2486　 /　 Individual contra IA</small><h1>Elegí tu campaña</h1>'+
@@ -227,12 +230,28 @@ function home(){
     modes.map(card).join('')+'<div class="worldActions">'+actions+'</div></div></section>'
   globe()
 }
+function abandonCampaign(){
+  if(dialog.open)return
+  const selected=playing?s.mode:mode,game=playing?s:slots[selected]
+  if(!game||game.abandoned)return
+  modal('<small>'+modes[selected]+' · '+slotStatus(game)+'</small><h2>¿Abandonar esta campaña?</h2><p>Dejarás de jugarla y su producción se detendrá. El último guardado y los logros se conservarán hasta que empieces una nueva campaña de este tipo. Las demás campañas no cambian.</p><p>No es lo mismo que volver al menú: abandonar no se puede deshacer desde la partida.</p><button class="primary sale" id="confirmAbandonWorld">Abandonar campaña</button>','Cancelar')
+  dialog.lastElementChild.focus()
+  $('#confirmAbandonWorld').onclick=()=>{
+    if(!dialog.open||(playing?s!==game:mode!==selected||slots[selected]!==game))return
+    if(refreshSlot(selected)){changedElsewhere(selected);return}
+    if(playing&&produces(game))settle()
+    game.abandoned=Math.max(1,Date.now())
+    writeSlot(game)
+    dialog.close();s=null;playing=false;home()
+    toast('Campaña abandonada. Se conservan tus logros y las demás campañas.')
+  }
+}
 function start(){
   if(playing||dialog.open)return
   if(refreshSlot(mode)){home();return}
   const game=slots[mode]
   if(!game){fresh();return}
-  newLevel=game.level??1
+  if(!game.abandoned)newLevel=game.level??1
   const selected=mode
   const detail=slotStatus(game)+' · '+held(game)+'/15 sectores · '+difficulty(game)
   modal('<small>'+detail+'</small><h2>¿Reemplazar la campaña de '+modes[selected]+'?</h2>'+
@@ -257,7 +276,7 @@ function resume(){
   if(playing)return
   refreshSlot(mode)
   s=slots[mode]
-  if(!s){home();return}
+  if(!s||s.abandoned){s=null;home();return}
   prepareCampaign()
   playing=true
   tab=0
@@ -335,7 +354,7 @@ ${s.invasion?threat():''}
 ${z.owner===1?`<h2>${z.name}</h2><p>${z.props.length} de ${ImperiumPower.plots(z)} terrenos ocupados</p><button class="primary" onclick="openTab(2)">Gestionar propiedades</button>`:`<h2>${fmt(a)} contra ${fmt(z.d)}</h2><p>${s.invasion?'Resolvé primero la defensa pendiente.':!near(z)?'Conquistá primero un sector conectado por una ruta.':forecast(a,z.d)}</p><button class="primary" ${!a||!near(z)||s.invasion?'disabled':''} onclick="attack()">${z.d?"Atacar":"Ocupar"} ${z.name}</button>`}
 <div class="localNote"><div class="row"><small>Historia de ${z.name}</small><button class="storyButton" onclick="showStory()">Bitácora</button></div><p>${sectorStory(s,sel)}</p></div>
 ${count(2)&&!s.invasion?'<button class="wide" id="waitTurn" onclick="waitTurn()">Pasar turno · Dejar avanzar a la IA</button>':''}
-<p>Últimos informes</p>${s.log.map(l=>'<article>'+l+'</article>').join('')}`:tab===1?troops():estate()}</section>`}`
+<p>Últimos informes</p>${s.log.map(l=>'<article>'+l+'</article>').join('')}`:tab===1?troops():estate()}</section>`}<button class="wide sale" onclick="abandonCampaign()">Abandonar campaña</button>`
 fitStats()
 if(s.end)radio.setGame?.(false)
 updateFunding()

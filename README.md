@@ -8,6 +8,8 @@ Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" par
 
 ## Campañas individuales
 
+**Novedad de 3.2.0.** Abandoná cualquier campaña o duelo mediante confirmación. Las campañas individuales conservan su último guardado sin producir; los duelos competitivos conceden la victoria al rival, las expediciones cooperativas se cierran sin ganador y las invitaciones pendientes se pueden cancelar.
+
 **Novedad de 3.1.1.** Confirmación obligatoria antes de vender inmuebles, con cancelación y consecuencias de la venta tanto en individual como en multijugador.
 
 **Novedad de 3.1.0.** Ampliá cualquier territorio propio comprando terrenos adicionales a precios progresivos; conservá las propiedades existentes y utilizá las parcelas liberadas al vender.

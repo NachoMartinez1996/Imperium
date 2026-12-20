@@ -398,7 +398,7 @@
   }
   function lobby() {
     const history = screen === 'history'
-    const items = list.filter((x) => (history ? x.result : x.state !== 'finished'))
+    const items = list.filter((x) => (history ? x.result : !['finished','cancelled'].includes(x.state)))
     return (
       row(btn('Crear partida', 'new', '', '', 'mpAccent'), btn('Unirse', 'join')) +
       row(btn('Mis partidas', 'lobby', '', !history), btn('Historial', 'history', '', history)) +
@@ -407,7 +407,7 @@
             .map((x) =>
               card(
                 esc(x.name) + (x.rival ? ' / ' + esc(x.rival) : ''),
-                `<small>${kinds[x.kind]} • ${clocks[x.clock]} • ${x.private ? 'Privada sin árbitro' : 'Con árbitro'}</small><p>${x.state === 'waiting' ? 'Esperando invitado' : history ? (x.winner === -1 ? 'Empate' : x.winner === x.i || x.winner === 2 ? 'Victoria' : 'Derrota') + ' • ' + esc(x.result) : 'Ronda ' + x.round + (x.clock === 'turn' ? (x.turn ? ' • Tu turno' : ' • Turno de ' + esc(x.rival)) : '')} • ${date(x.at)}</p>` +
+                `<small>${kinds[x.kind]} • ${clocks[x.clock]} • ${x.private ? 'Privada sin árbitro' : 'Con árbitro'}</small><p>${x.state === 'waiting' ? 'Esperando invitado' : history ? (x.state==='cancelled'?'Cancelada':x.abandoned&&x.kind==='coop'&&x.winner===-1?'Expedición interrumpida':x.winner === -1 ? 'Empate' : x.winner === x.i || x.winner === 2 ? 'Victoria' : 'Derrota') + ' • ' + esc(x.result) : 'Ronda ' + x.round + (x.clock === 'turn' ? (x.turn ? ' • Tu turno' : ' • Turno de ' + esc(x.rival)) : '')} • ${date(x.at)}</p>` +
                   btn(
                     x.state === 'waiting' ? 'Invitar' : history ? 'Ver resultado' : 'Continuar',
                     'open',
@@ -464,7 +464,7 @@
       'Esperando al otro imperio',
       `<p>${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}.</p><p>${v.o.power?'Economía energética. ':''}${v.o.fog===true?'Con niebla de guerra. ':v.o.fog===false?'Sin niebla de guerra. ':''}El código admite una sola incorporación. Compartilo en privado.</p><div class="mpQR">${qr.createSvgTag(4, 16)}</div>
  <strong>${match}</strong><input readonly aria-label="Enlace de invitación" value="${esc(link())}">` +
-        row(btn('Copiar código', 'copy'), btn('Compartir enlace', 'share')),
+        row(btn('Copiar código', 'copy'), btn('Compartir enlace', 'share'))+btn('Cancelar invitación','abandonMatch','','','wide sale'),
     )
   }
   function feed(items) {
@@ -868,6 +868,7 @@
   }
   function board() {
     if (!v) return '<p>Abriendo partida…</p>'
+    if(v.state==='cancelled')return card('Invitación cancelada','<p>La partida no llegó a comenzar. El código ya no permite incorporaciones.</p>'+btn('Mis duelos','lobby'))
     if (!v.world) return invite()
     const { p, rival: q, o, result: r, world: w } = v,
       turns = o.clock === 'turn',
@@ -878,7 +879,7 @@
     const conclusion = r
       ? card(
           r.winner === -1
-            ? 'Empate'
+            ? (v.abandoned?'Expedición interrumpida':'Empate')
             : r.winner === 2
               ? 'Victoria compartida'
               : r.winner === v.i
@@ -889,7 +890,7 @@
             ' • ' +
             date(r.at) +
             '</p>' +
-            (v.rematch
+            (v.abandoned?'<p>Partida cerrada por abandono.</p>':v.rematch
               ? btn('Abrir revancha', 'open', v.rematch)
               : end
                 ? row(btn('Seguir de común acuerdo', 'continue'), btn('Pedir revancha', 'rematch')) +
@@ -929,8 +930,20 @@
          : '<p>Saldo confirmado al ' +
            date(v.at) +
            '. La producción se acredita también al dar una orden.</p>' +
-           btn('Actualizar saldo', 'refresh'))
+           btn('Actualizar saldo', 'refresh'))+btn('Abandonar partida','abandonMatch','','','wide sale')
  }`
+  }
+  function abandonMatch(){
+    if(!v||!['waiting','active'].includes(v.state)||dialog.open)return
+    const id=match,waiting=v.state==='waiting',alreadyResult=!!v.result,kind=v.o.kind
+    modal('<h2>'+(waiting?'¿Cancelar esta invitación?':'¿Abandonar esta partida?')+'</h2><p>'+(waiting?'El código quedará invalidado y ya no podrá entrar otro jugador.':alreadyResult?'El juego libre finalizará; se conserva el resultado original.':kind==='coop'?'La Odisea cooperativa finalizará sin declarar una victoria.':'El rival ganará la partida por abandono, aunque no sea tu turno.')+'</p><p>El historial y los logros se conservan. No se puede reanudar la partida abandonada.</p><button class="primary sale" id="confirmAbandonMatch">'+(waiting?'Cancelar invitación':'Abandonar partida')+'</button>','Volver sin abandonar')
+    dialog.lastElementChild.focus()
+    $('#confirmAbandonMatch').onclick=()=>{
+      if(!dialog.open)return
+      dialog.close()
+      if(match!==id||!v||v.state!==(waiting?'waiting':'active')||!!v.result!==alreadyResult)return message('La partida cambió. Revisá el estado antes de abandonar.')
+      send({type:'abandon'})
+    }
   }
   function drawMP() {
     if (root.hidden) return
@@ -1066,6 +1079,8 @@
     const { act: type, value } = el.dataset
     try {
       switch (type) {
+        case 'abandonMatch':
+          return abandonMatch()
         case 'exit':
           return close()
         case 'retry':

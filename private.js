@@ -10,6 +10,7 @@
       '',
     )
   const invalid = (text) => new engine.Invalid(text)
+  const phase=g=>g.state==='cancelled'?'waiting':g.state
   function decode(d) {
     const g = JSON.parse(d.state)
     // Un compañero puede escribir su partida en modo de confianza. Nunca interpretar
@@ -17,7 +18,8 @@
     if (
       !g ||
       g.rev !== d.rev ||
-      g.state !== d.phase ||
+      phase(g) !== d.phase ||
+      (g.state==='cancelled'&&(g.users?.length!==1||!g.abandoned)) ||
       JSON.stringify(g.users) !== JSON.stringify(d.users) ||
       !Array.isArray(g.players) ||
       g.players.length !== g.users.length
@@ -67,7 +69,8 @@
       ends: g.end ?? null,
       honors: p.honors || {},
       completedAt: g.result?.at ?? null,
-      result: g.result?.reason || '',
+      result: g.state==='cancelled'?'Invitación cancelada':g.result?.reason || '',
+      abandoned:g.abandoned,
       winner: g.result?.winner ?? null,
     }
   }
@@ -138,7 +141,7 @@
         throw invalid('La partida alcanzó el límite de guardado. El último estado sigue conservado.')
       tx.set(game(id), {
         users: g.users,
-        phase: g.state,
+        phase: phase(g),
         rev: g.rev,
         clockAt,
         at: f.serverTimestamp(),
@@ -185,7 +188,7 @@
           save(tx, id, g, clockAt)
           return { id }
         }
-        if (i < 0 || g.state === 'waiting') throw invalid('Partida no disponible.')
+        if (i < 0 || (g.state === 'waiting' && a.type!=='abandon') || g.state==='cancelled') throw invalid('Partida no disponible.')
         // Una orden humana corresponde exactamente a la revisión que vio el jugador.
         // Un conflicto nunca vuelve a ejecutar automáticamente esa misma orden sobre otro estado.
         if (a.rev !== g.rev)
@@ -196,7 +199,7 @@
             (g.o.clock === 'turn' && (engine.nextDue(g) === null || engine.nextDue(g) > now)))
         )
           return { id }
-        if (g.state === 'finished') g.at = Math.max(g.at, now)
+        if (g.state === 'finished'||g.state==='waiting') g.at = Math.max(g.at, now)
         if (!engine.advance(g, now)) {
           save(tx, id, g, clockAt)
           return {

@@ -154,7 +154,7 @@
   function describe(k, raw) {
     if (isGame(k)) {
       const g = JSON.parse(raw)
-      return `${stamp(g.last)} · ${stageText(g)} · ${g.moves} turnos · ${held(g)} sectores · ${fmt(g.money)} monedas · ${fmt(g.total)} soldados`
+      return `${g.abandoned?'Abandonada · ':''}${stamp(g.last)} · ${stageText(g)} · ${g.moves} turnos · ${held(g)} sectores · ${fmt(g.money)} monedas · ${fmt(g.total)} soldados`
     }
     if (k === 'audio') {
       const p = JSON.parse(raw)

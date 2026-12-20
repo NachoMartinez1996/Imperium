@@ -173,3 +173,27 @@ test('propiedad transferida a terreno ampliado; oferta territorial caduca al amp
  act(g,1,'accept',{id:g.offers[0].id})
  assert.equal(w.zones[sector].owner,1);assert.equal(P.plots(w.zones[sector]),4)
 })
+
+test('abandono voluntario fuera de turno, cierre definitivo y Odisea cooperativa',()=>{
+ for(const clock of ['turn','live','delay'])for(const kind of ['duel','race','coop']){
+  const g=game(clock,{kind})
+  act(g,1,'abandon')
+  assert.equal(g.state,'finished');assert.equal(g.result.winner,kind==='coop'?-1:0);assert.equal(g.abandoned.by,1)
+  const old=structuredClone(g)
+  E.advance(g,g.at+100*E.STEP)
+  assert.deepEqual(g,old)
+  assert.throws(()=>act(g,0,'continue'),E.Invalid)
+  assert.throws(()=>act(g,0,'abandon'),E.Invalid)
+ }
+ const waiting=E.create(game().o,A,0)
+ act(waiting,0,'abandon')
+ assert.equal(waiting.state,'cancelled')
+ assert.equal(waiting.result,null)
+ assert.throws(()=>E.join(waiting,D,0),E.Invalid)
+ assert.equal(E.view(waiting,0).state,'cancelled')
+ const g=game()
+ g.result={winner:1,reason:'Victoria anterior',at:0,stats:g.players.map(p=>({...p.stats}))}
+ act(g,0,'abandon')
+ assert.equal(g.result.winner,1)
+ assert.equal(g.result.reason,'Victoria anterior')
+})

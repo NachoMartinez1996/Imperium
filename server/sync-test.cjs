@@ -159,6 +159,13 @@ module.exports = async function testProfiles({ browser, db, url, sdk, errors }) 
     await b.reload()
     await ready(b)
     assert.equal(await b.evaluate(() => slots[0].workers), 28)
+    await b.evaluate(()=>{chooseWorld(2);abandonCampaign();document.querySelector('#confirmAbandonWorld').click()})
+    await ready(b)
+    await a.waitForFunction(()=>!!slots[2]?.abandoned)
+    await ready(a)
+    assert.ok(await a.evaluate(()=>!produces(slots[2])&&slots[0].workers===28))
+    const abandoned=(await db.doc('mpUsers/'+profile+'/solo/2').get()).data()
+    assert.ok(JSON.parse(abandoned.data).abandoned)
     await b.click('#trophies')
     assert.equal(
       await b.locator('#honorList article').count(),

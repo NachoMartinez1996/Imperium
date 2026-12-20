@@ -1,3 +1,13 @@
+# Imperium 3.2.0 · Abandono de campañas y duelos
+
+- Abandono confirmado en las cuatro campañas individuales: se detiene la producción y se conserva el último guardado, sincronizable con la cuenta. El menú distingue abandonar de salir; la campaña abandonada no puede reanudarse, pero admite empezar otra en ese espacio. Las demás campañas y los logros se conservan.
+- En partidas competitivas activas, abandonar concede la victoria al rival; en Odisea cooperativa interrumpe la expedición sin ganador. Si ya hubo un resultado se conserva. Se detiene la producción y se invalidan las operaciones pendientes. El resultado queda en el historial. Cancelar una invitación sin aceptar invalida el código. Disponible también fuera del propio turno.
+- No se requieren cambios de configuración de Firebase para partidas privadas. Actualizar ambos dispositivos antes de usar el abandono; para el árbitro opcional, se actualizó el código y sería necesario desplegarlo.
+- Validación: 31 pruebas del motor; Chromium individual (12 campañas y recorrido de 40 mundos), actualización PWA, integración y transacciones privadas contra Firestore emulado; Chromium con dos pantallas móviles (cancelar confirmación, abandono confirmado, historial, invitación invalidada), y sincronización de abandono individual entre dispositivos simulados.
+- Pendiente: unificación de los demás paneles y verificación en dispositivos físicos.
+
+---
+
 # Imperium 3.1.1 · Confirmación de venta
 
 - Un único diálogo de confirmación para vender propiedades en individual y multijugador, con nombre, nivel, precio del 80 %, efecto según el tipo de instalación y foco inicial en Cancelar. No se envía ninguna orden al abrir o cancelar. Antes de confirmar se comprueba que la propiedad y el contexto siguen siendo los mismos; se mantiene la validación transaccional existente. No cambia el formato de datos, las reglas ni Firebase.

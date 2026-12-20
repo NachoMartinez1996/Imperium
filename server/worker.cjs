@@ -52,7 +52,8 @@ function service(
         ends: g.end ?? null,
         honors: v.p.honors || {},
         completedAt: g.result?.at ?? null,
-        result: g.result?.reason ?? '',
+        result: g.state==='cancelled'?'Invitación cancelada':g.result?.reason ?? '',
+        ...(g.abandoned?{abandoned:g.abandoned}:{}),
         winner: g.result?.winner ?? null,
         i,
       })
@@ -117,7 +118,7 @@ function service(
         reply('', id)
         return
       }
-      if (uid && (i < 0 || g.state === 'waiting')) return reply('Partida no disponible.')
+      if (uid && (i < 0 || (g.state === 'waiting' && a.type!=='abandon') || g.state==='cancelled')) return reply('Partida no disponible.')
       const now = uid ? stamp(job) : Math.floor(doc.readTime.toMillis())
       if (!uid && (nextDue(g) === null || nextDue(g) > now)) return
       // Si el servidor estuvo apagado, consumir antes las órdenes recibidas a tiempo.
@@ -133,7 +134,7 @@ function service(
         }
       if (uid && a.rev !== g.rev)
         return reply('La partida cambió. Revisá el estado actualizado antes de volver a actuar.', id)
-      if (g.state === 'finished') g.at = Math.max(g.at, now)
+      if (g.state === 'finished'||g.state==='waiting') g.at = Math.max(g.at, now)
       const caughtUp = advance(g, now)
       if (!caughtUp || !uid) {
         save(tx, id, g)

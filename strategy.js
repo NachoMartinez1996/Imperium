@@ -48,7 +48,7 @@ const stageText=g=>g.mode===3?'Mundo '+stage(g)+' de '+limit(g):modes[g.mode]
 // El resultado ganado persiste aunque se cierre la pantalla de victoria.
 const victory=g=>g.outcome==='military'||g.outcome==='economic'
 const transit=g=>victory(g)&&stage(g)<limit(g)
-const produces=g=>g.outcome!=='defeat'
+const produces=g=>!g.abandoned&&g.outcome!=='defeat'
 const ending=g=>!victory(g)?'Derrota':g.outcome==='economic'?'Victoria económica':'Victoria militar'
 function worldRules(n,level=levelAt(n)){
   const r=levels[level],k=n-1

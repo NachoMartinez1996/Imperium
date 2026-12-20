@@ -196,6 +196,17 @@ async function test() {
     assert.equal(ps.worlds[1].zones[0].props.length,2)
 
     console.log('OK • Construcción energética y producción por ronda: concurrencia sin duplicaciones')
+    const cancelled=await make()
+    let waiting=await load(cancelled)
+    await order(a,cancelled,waiting,'abandon')
+    assert.equal((await load(cancelled)).state,'cancelled')
+    await assert.rejects(()=>b.send({type:'join',match:cancelled,...rival}),/Invitación no disponible/)
+    const closing=await make()
+    await b.send({type:'join',match:closing,...rival})
+    const closingGame=await load(closing)
+    await order(b,closing,closingGame,'abandon')
+    assert.equal((await load(closing)).result.winner,0)
+    await assert.rejects(()=>order(a,closing,closingGame,'abandon'),/cambió/)
     // La cuota se aplica también si el cliente escribe directamente.
     await admin.doc('privateQuota/privateA').update({ count: 20 })
     await assert.rejects(() => make(), /máximo de 20/)

@@ -62,7 +62,7 @@
   function checkGame(g,index,old){
     if(g===null)return
     object(g,['mode','level','moves','total','workers','money','peak','last','log','zones','past','worldMoves','stats'],
-      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['journal','revision','prior','arrival','dual','shuttle','activity','course','autoTraining','graduated','entryIncome','power','starterPower','powerCarry','aiMoney']])
+      ['focus','legacy','reserve','end','outcome','invasion',...old?[]:['journal','revision','prior','arrival','dual','shuttle','activity','course','autoTraining','graduated','entryIncome','power','starterPower','powerCarry','aiMoney','abandoned']])
     valid(g.mode===index&&int(g.level,3)&&int(g.moves)&&int(g.worldMoves)&&int(g.total)&&int(g.workers,g.total))
     valid(number(g.money)&&int(g.last,8640000000000000)&&int(g.peak)&&g.peak>=g.total)
     if('focus'in g)valid(int(g.focus,14))
@@ -80,6 +80,7 @@
       valid(g.revision===2&&(g.mode!==3||g.level===levelAt(stage(g))))
       if('journal'in g)valid(Array.isArray(g.journal)&&g.journal.length<=250&&g.journal.every(e=>int(e.at,8640000000000000)&&plain(e.text,700)))
       if('entryIncome'in g)valid(g.mode===3&&int(g.entryIncome))
+      if('abandoned'in g)valid(int(g.abandoned,8640000000000000)&&g.abandoned>0)
       if('power'in g)valid(g.power===1)
       if('starterPower'in g)valid(g.power===1&&g.starterPower===ImperiumPower.STARTER_POWER)
       if('powerCarry'in g)valid(g.power===1&&int(g.powerCarry,59999))

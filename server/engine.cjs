@@ -256,7 +256,7 @@ function finish(g, winner, reason) {
       (winner === 2
         ? 'Victoria compartida'
         : winner === -1
-          ? 'Empate'
+          ? (g.abandoned?'Expedición interrumpida':'Empate')
           : 'Victoria de ' + g.players[winner].name),
     'result',
   )
@@ -974,7 +974,28 @@ function migratePowerMatch(g,i,enabled){
   delete g.powerVotes
   note(g,'Ambos imperios actualizaron la economía. Las instalaciones alquiladas conservan autonomía de transición y los cursos pagos siguen vigentes.','economy')
 }
+function abandon(g,i){
+  check(g.players[i]&&!g.abandoned,'La partida ya fue abandonada.')
+  check(['waiting','active'].includes(g.state),'La partida ya finalizó.')
+  g.abandoned={by:i,at:g.at}
+  if(g.state==='waiting'){
+    g.state='cancelled'
+    note(g,'Invitación cancelada por '+g.players[i].name+'.','result')
+    return
+  }
+  const reason='Abandono de '+g.players[i].name
+  if(!g.result)finish(g,coop(g)?-1:1-i,reason)
+  else {
+    g.state='finished'
+    for(const a of g.pending)g.players[a.from].army+=a.n
+    g.pending=[];g.offers=[];releaseSupport(g,true)
+    note(g,reason+' · Se conserva el resultado original.','result')
+  }
+  g.votes={}
+}
 function command(g, i, a) {
+  if(a.type==='abandon')return abandon(g,i)
+  check(!g.abandoned,'La partida fue abandonada. Creá una partida nueva.')
   const p = g.players[i],
     w = world(g, i),
     r = rules(w),
@@ -1144,6 +1165,7 @@ function view(g, i) {
     turnEnd: g.turnEnd,
     end: g.end,
     state: g.state,
+    abandoned:g.abandoned,
     p,
     rival: q && {
       name: q.name,

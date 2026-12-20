@@ -43,7 +43,7 @@ async function runSuite(){
  let browser
  try{
   browser=await chromium.launch({executablePath:process.env.IMPERIUM_CHROME||undefined})
-  for(const run of [landExpansion,management,economicJourney,economy,campaigns,readingAndCombat,legacySaves])if(!process.env.IMPERIUM_CASE||process.env.IMPERIUM_CASE===run.name)await test(browser,url,run)
+  for(const run of [abandonCampaigns,landExpansion,management,economicJourney,economy,campaigns,readingAndCombat,legacySaves])if(!process.env.IMPERIUM_CASE||process.env.IMPERIUM_CASE===run.name)await test(browser,url,run)
  }finally{
   await browser?.close()
   server.close()
@@ -497,6 +497,32 @@ async function legacySaves(p,ctx,url){
  console.log('Copias 1.4 y 1.5, producción pendiente, inversión histórica y reapertura de una victoria antigua verificadas.')
 }
 
+async function abandonCampaigns(p,ctx,url){
+ await p.addInitScript(()=>{window.clock=1800000000000;Date.now=()=>window.clock})
+ await p.goto(url)
+ for(let i=0;i<4;i++){
+   await p.evaluate(i=>{mode=i;newLevel=1;fresh();dialog.close();home()},i)
+ }
+ for(let i=0;i<4;i++){
+   await p.evaluate(i=>chooseWorld(i),i)
+   await p.click('#abandonWorld')
+   assert.equal(await p.evaluate(()=>document.activeElement.textContent),'Cancelar')
+   await p.click('#gameDialog>button:last-child')
+   assert.equal(await p.evaluate(i=>!!slots[i].abandoned,i),false)
+   if(i%2===0){await p.click('#continueWorld');await p.click('[onclick="abandonCampaign()"]')}
+   else await p.click('#abandonWorld')
+   await p.click('#confirmAbandonWorld')
+   assert.equal(await p.locator('#continueWorld').count(),0)
+   assert.ok(await p.evaluate(i=>!produces(slots[i])&&!!validateCampaign(JSON.stringify(slots[i]),i).abandoned,i))
+   assert.equal(await p.evaluate(()=>slots.filter(x=>x?.abandoned).length),i+1)
+ }
+ await p.reload()
+ assert.ok(await p.evaluate(()=>slots.every(g=>g?.abandoned&&!produces(g))))
+ await p.click('#newWorld');await p.click('#confirmNew')
+ await p.evaluate(()=>dialog.close())
+ assert.ok(await p.evaluate(()=>playing&&!s.abandoned&&slots.filter(x=>x?.abandoned).length===3))
+ console.log('Cancelación, abandono en las cuatro campañas, guardado, recarga y nueva campaña verificados.')
+}
 async function landExpansion(p,ctx,url){
  await p.addInitScript(()=>{window.clock=1800000000000;Date.now=()=>window.clock})
  await p.goto(url)
