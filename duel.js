@@ -391,7 +391,7 @@
     try {
       old = JSON.parse(localStorage.getItem(key()))
     } catch {}
-    if (!old || !v.world || (Date.now() - old.at < 3000 && v.log[0]?.id === old.last)) return
+    if (!old || !v.world || v.p.withdrawn || (Date.now() - old.at < 3000 && v.log[0]?.id === old.last)) return
     const delta = (k) => fmt((v.p.stats[k]||0) - (old.stats[k]||0))
     const updates = v.log.filter((x) => x.id > old.last)
     report = `<details open><summary>Desde tu última visita • ${duration(Math.max(0, Date.now() - old.at)) || 'recién'}</summary><p>+${delta('income')} monedas • ${delta('formed')} egresados • ${delta('conquests')} conquistas • ${delta('loss')} bajas</p>${v.o.power?'<p>Red actual: '+v.e.supply+' ⚡ disponibles, '+v.e.requested+' requeridas.</p>':''}${feed(updates.slice(0, 6))}${updates.length > 6 ? '<p>Consultá el resto en Informes.</p>' : ''}</details>`
@@ -407,7 +407,7 @@
             .map((x) =>
               card(
                 esc(x.name) + (x.rival ? ' / ' + esc(x.rival) : ''),
-                `<small>${kinds[x.kind]} • ${clocks[x.clock]} • ${x.private ? 'Privada sin árbitro' : 'Con árbitro'}</small><p>${x.state === 'waiting' ? 'Esperando invitado' : history ? (x.state==='cancelled'?'Cancelada':x.abandoned&&x.kind==='coop'&&x.winner===-1?'Expedición interrumpida':x.winner === -1 ? 'Empate' : x.winner === x.i || x.winner === 2 ? 'Victoria' : 'Derrota') + ' • ' + esc(x.result) : 'Ronda ' + x.round + (x.clock === 'turn' ? (x.turn ? ' • Tu turno' : ' • Turno de ' + esc(x.rival)) : '')} • ${date(x.at)}</p>` +
+                `<small>${kinds[x.kind]} • ${clocks[x.clock]} • ${x.private ? 'Privada sin árbitro' : 'Con árbitro'}</small><p>${x.state === 'waiting' ? 'Esperando invitado' : history ? (x.withdrawn?'Abandonada':x.state==='cancelled'?'Cancelada':x.abandoned&&x.kind==='coop'&&x.winner===-1?'Expedición interrumpida':x.winner === -1 ? 'Empate' : x.winner === x.i || x.winner === 2 ? 'Victoria' : 'Derrota') + ' • ' + esc(x.result) : 'Ronda ' + x.round + (x.clock === 'turn' ? (x.turn ? ' • Tu turno' : ' • Turno de ' + esc(x.rival)) : '')} • ${date(x.at)}</p>` +
                   btn(
                     x.state === 'waiting' ? 'Invitar' : history ? 'Ver resultado' : 'Continuar',
                     'open',
@@ -551,7 +551,7 @@
  ${w.zones.map((t, k) => `<g data-act="sector" data-value="${k}" transform="translate(${t.x} ${t.y})"><circle r="36" fill="#06132b" stroke="${k === selected ? 'white' : color(t.owner)}" stroke-width="${k === selected ? 9 : 5}"/><text fill="white" text-anchor="middle" y="11" font-size="32">${k + 1}</text></g>`).join('')}</svg>`
     const adjacent = z.links.some((k) => w.zones[k].owner === i)
     const aid = v.support.find((x) => x.zone === selected && x.from !== i)
-    const allied = (v.o.kind === 'coop' || v.pacts.Alianza > v.round) && p.n === q.n
+    const allied = !q.withdrawn && (v.o.kind === 'coop' || v.pacts.Alianza > v.round) && p.n === q.n
     const opponent = z.owner === 1 - i
     const locked =
       opponent &&
@@ -577,7 +577,7 @@
         selected,
       ) +
       card(
-        (z.cap >= 0 ? '♛ ' : '') + esc(z.name) + ' • ' + owner(z.owner),
+        (z.cap >= 0 ? '♛ ' : '') + esc(z.name) + ' • ' + (z.vacated?'Imperio abandonado':owner(z.owner)),
         '<p>' +
           (z.owner < 0 || z.owner === 2 ? 'Defensa de ' + fmt(z.d) + ' soldados. ' : '') +
           'Rutas a ' +
@@ -731,6 +731,7 @@
     'Rendición',
   ]
   function diplomacy() {
+    if(v.rival.withdrawn)return card('Diplomacia','<p>El otro jugador abandonó la partida. Podés conquistar sus antiguas regiones.</p>')
     const zones = v.world.zones,
       items = Object.fromEntries(
         zones.flatMap((z, k) =>
@@ -797,7 +798,7 @@
       wins[o.goal],
       (o.goal !== 'economic'
         ? '<p>Controlá ' +
-          (o.kind === 'race'
+          (v.rival.withdrawn?'los 15 sectores':o.kind === 'race'
             ? 'los 14 sectores fuera de la capital rival'
             : o.kind === 'coop'
               ? 'los 15 sectores en conjunto'
@@ -818,7 +819,7 @@
               .join('')
           : '') +
         (o.kind !== 'duel' && p.n < 40
-          ? `<p>Transbordador • ${fmt(r.shuttle)} monedas. ${o.kind === 'coop' ? 'Cada aliado compra el suyo y despegan juntos.' : 'Cada imperio viaja por su cuenta.'}</p>` +
+          ? `<p>Transbordador • ${fmt(r.shuttle)} monedas. ${v.rival.withdrawn?'Podés viajar por tu cuenta.':o.kind === 'coop' ? 'Cada aliado compra el suyo y despegan juntos.' : 'Cada imperio viaja por su cuenta.'}</p>` +
             (p.ship
               ? btn('Despegar', 'travel', '', !mine)
               : btn('Comprar transbordador', 'ship', '', !mine || !p.ready || p.money < r.shuttle))
@@ -869,6 +870,7 @@
   function board() {
     if (!v) return '<p>Abriendo partida…</p>'
     if(v.state==='cancelled')return card('Invitación cancelada','<p>La partida no llegó a comenzar. El código ya no permite incorporaciones.</p>'+btn('Mis duelos','lobby'))
+    if(v.p.withdrawn)return card('Abandonaste la partida','<p>Tu decisión quedó registrada. '+(v.p.withdrawn.disposition==='empty'?'Tus territorios quedaron vacíos.':'Tus propiedades y guarnición quedaron en el mundo.')+' No podés volver a dirigir el imperio.</p>'+btn('Mis duelos','lobby'))+timeline()
     if (!v.world) return invite()
     const { p, rival: q, o, result: r, world: w } = v,
       turns = o.clock === 'turn',
@@ -890,7 +892,7 @@
             ' • ' +
             date(r.at) +
             '</p>' +
-            (v.abandoned?'<p>Partida cerrada por abandono.</p>':v.rematch
+            (v.abandoned?'<p>Partida cerrada por abandono.</p>':q.withdrawn?(end?btn('Seguir jugando','continue'):'<p>Juego libre • Resultado conservado.</p>'):v.rematch
               ? btn('Abrir revancha', 'open', v.rematch)
               : end
                 ? row(btn('Seguir de común acuerdo', 'continue'), btn('Pedir revancha', 'rematch')) +
@@ -909,10 +911,10 @@
     return `<small>${wins[o.goal]} • ${clocks[o.clock]} • ${o.fog===true?'Con niebla • ':o.fog===false?'Sin niebla • ':''}${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}</small>
  <div class="mpNames">${identity(p)}${identity(q)}</div>
  <section class="mpResourceBar" aria-label="Tus recursos"><div class="mpStats">${stat('Monedas', fmt(p.money)) + stat('En armas', fmt(p.army)) + stat('Trabajando', fmt(p.work)) + stat(turns?'Por ronda':'Por 5 min', '+' + fmt(v.e.rate))}</div><div id="mpStatus" role="status"></div></section>
- ${o.power?'<section class="powerStatus"><b>⚡ '+v.e.supply+' disponibles · '+v.e.used+' / '+v.e.requested+' requeridas</b><span>Balance '+(v.e.balance>=0?'+':'')+v.e.balance+' · '+v.e.size+' soldados por ciclo'+(v.e.inactive?' · ⚠ '+v.e.inactive+' instalaciones sin energía':'')+'</span></section>':'<p>Economía clásica · partida anterior a la actualización.</p>'+(!end?btn(v.powerVotes?.[v.i]?'Retirar consentimiento de actualización':'Actualizar economía (requiere acuerdo mutuo)','powerMigrate')+(v.powerVotes?.[1-v.i]?'<p>Tu compañero ya aceptó.</p>':''):'')}
+ ${o.power?'<section class="powerStatus"><b>⚡ '+v.e.supply+' disponibles · '+v.e.used+' / '+v.e.requested+' requeridas</b><span>Balance '+(v.e.balance>=0?'+':'')+v.e.balance+' · '+v.e.size+' soldados por ciclo'+(v.e.inactive?' · ⚠ '+v.e.inactive+' instalaciones sin energía':'')+'</span></section>':'<p>Economía clásica · partida anterior a la actualización.</p>'+(!end?btn(v.powerVotes?.[v.i]?'Retirar consentimiento de actualización':'Actualizar economía','powerMigrate')+(v.powerVotes?.[1-v.i]?'<p>Tu compañero ya aceptó.</p>':''):'')}
  <p>${esc(w.name)} • ${rules(w).name} • Ronda ${v.round} ${!turns ? '• Ciclos de 5 min' : ''}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
  ${turns && !end ? `<div class="turnCard" role="status"><b>${mine ? 'Tu turno · ' + esc(p.name) : 'Turno de ' + esc(q.name)}</b><br>${v.turnEnd ? 'Vence el ' + date(v.turnEnd) : 'Sin límite por turno'}${mine && v.used ? ' · Acción militar utilizada' : ''}</div>` : ''}
- ${q.army != null ? '<p>Inteligencia • ' + fmt(q.army) + ' soldados, ' + fmt(q.work) + ' trabajadores y ' + fmt(q.money) + ' monedas.</p>' : ''}
+ ${q.withdrawn?'<p>El otro jugador abandonó. Podés seguir jugando sin esperarlo.</p>':q.army != null ? '<p>Inteligencia • ' + fmt(q.army) + ' soldados, ' + fmt(q.work) + ' trabajadores y ' + fmt(q.money) + ' monedas.</p>' : ''}
  ${conclusion}${report}${defenses(mine)}
  ${
    end
@@ -935,21 +937,24 @@
   }
   function abandonMatch(){
     if(!v||!['waiting','active'].includes(v.state)||dialog.open)return
-    const id=match,waiting=v.state==='waiting',alreadyResult=!!v.result,kind=v.o.kind
-    modal('<h2>'+(waiting?'¿Cancelar esta invitación?':'¿Abandonar esta partida?')+'</h2><p>'+(waiting?'El código quedará invalidado y ya no podrá entrar otro jugador.':alreadyResult?'El juego libre finalizará; se conserva el resultado original.':kind==='coop'?'La Odisea cooperativa finalizará sin declarar una victoria.':'El rival ganará la partida por abandono, aunque no sea tu turno.')+'</p><p>El historial y los logros se conservan. No se puede reanudar la partida abandonada.</p><button class="primary sale" id="confirmAbandonMatch">'+(waiting?'Cancelar invitación':'Abandonar partida')+'</button>','Volver sin abandonar')
+    const id=match,waiting=v.state==='waiting',alreadyResult=!!v.result,kind=v.o.kind,alone=!!v.rival?.withdrawn
+    modal('<h2>'+(waiting?'¿Cancelar esta invitación?':'¿Abandonar esta partida?')+'</h2><p>'+(waiting?'El código quedará invalidado y ya no podrá entrar otro jugador.':alone?'Sos el último jugador. La partida se cerrará.':alreadyResult?'Se conserva el resultado anterior; el otro jugador podrá seguir jugando.':kind==='duel'?'El rival ganará por abandono y podrá continuar conquistando.':'El otro jugador podrá continuar la Odisea por su cuenta.')+'</p>'+
+      (waiting?'':'<fieldset class="withdrawOptions"><legend>¿Qué dejás en el mundo?</legend><label><input type="radio" name="withdrawal" value="garrison" checked> Imperio sin líder: quedan las propiedades, los terrenos y los soldados en tu capital (o primera base disponible).</label><label><input type="radio" name="withdrawal" value="empty"> Territorios vacíos: desaparecen las propiedades, las ampliaciones y las tropas.</label></fieldset>')+
+      '<p>Se conservan tus logros y el historial. No podrás volver a dirigir el imperio.</p><button class="primary sale" id="confirmAbandonMatch">'+(waiting?'Cancelar invitación':'Abandonar partida')+'</button>','Volver sin abandonar')
     dialog.lastElementChild.focus()
     $('#confirmAbandonMatch').onclick=()=>{
       if(!dialog.open)return
+      const disposition=dialog.querySelector('[name=withdrawal]:checked')?.value
       dialog.close()
       if(match!==id||!v||v.state!==(waiting?'waiting':'active')||!!v.result!==alreadyResult)return message('La partida cambió. Revisá el estado antes de abandonar.')
-      send({type:'abandon'})
+      send({type:'abandon',...(waiting?{}:{disposition})})
     }
   }
   function drawMP() {
     if (root.hidden) return
     const previous=query('#mpForces')
     const draft=previous?.dataset.match===match&&panel===1?Object.fromEntries(['units','mobilize'].map(name=>[name,previous.querySelector('[name="'+name+'"]').value])):null
-    const activeBoard=user&&allowed&&screen==='match'&&v?.world
+    const activeBoard=user&&allowed&&screen==='match'&&v?.world&&!v.p.withdrawn
     const content = !user
       ? '<p>Usá tu cuenta de Google para acceder a tus partidas desde otro dispositivo. También se sincronizan las campañas individuales.</p>' +
         btn(f ? 'Entrar con Google' : 'Reintentar conexión', f ? 'login' : 'retry', '', '', 'mpAccent')

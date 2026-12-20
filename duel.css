@@ -245,3 +245,7 @@
   #duel .catalog article { padding: 9px; }
   #duel .catalog article button { font-size: 12px; padding-inline: 4px; }
 }
+
+#gameDialog .withdrawOptions { border: 1px solid var(--line, #52637b); border-radius: 12px; padding: 10px; margin: 12px 0; min-width: 0; text-align: left; }
+#gameDialog .withdrawOptions label { display: flex; align-items: flex-start; gap: 9px; padding: 10px 4px; line-height: 1.45; cursor: pointer; }
+#gameDialog .withdrawOptions input[type="radio"] { flex: 0 0 auto; width: 20px; height: 20px; margin: 2px 0 0; padding: 0; }

@@ -4,6 +4,7 @@ const { props } = require('./balance.cjs')
 function record(g) {
   if (g.players.length !== 2) return
   for (const [i, p] of g.players.entries()) {
+    if(p.withdrawn)continue
     const w = g.worlds[p.n],
       s = p.stats,
       own = w.zones.filter((z) => z.owner === i)
@@ -54,7 +55,7 @@ function record(g) {
       help: s.help,
       orbit: p.n,
       race: race ? completed : 0,
-      team: +!!(coop && won),
+      team: +!!(coop && won && g.result.winner===2),
       stars: coop ? completed : 0,
       relay: s.turns,
     }

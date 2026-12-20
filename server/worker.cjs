@@ -40,8 +40,8 @@ function service(
       const doc = ref('mpUsers', uid).collection('matches').doc(id)
       const v = view(g, i)
       tx.set(doc, {
-        at: g.at,
-        state: g.state,
+        at: v.p.withdrawn?.at ?? g.at,
+        state: v.p.withdrawn?'finished':g.state,
         kind: g.o.kind,
         clock: g.o.clock,
         name: v.p.name,
@@ -51,8 +51,9 @@ function service(
         turnEnd: g.turnEnd ?? null,
         ends: g.end ?? null,
         honors: v.p.honors || {},
-        completedAt: g.result?.at ?? null,
-        result: g.state==='cancelled'?'Invitación cancelada':g.result?.reason ?? '',
+        completedAt: v.p.withdrawn?.at ?? g.result?.at ?? null,
+        withdrawn:v.p.withdrawn||null,
+        result: v.p.withdrawn?'Abandono voluntario':g.state==='cancelled'?'Invitación cancelada':g.result?.reason ?? '',
         ...(g.abandoned?{abandoned:g.abandoned}:{}),
         winner: g.result?.winner ?? null,
         i,
@@ -134,6 +135,7 @@ function service(
         }
       if (uid && a.rev !== g.rev)
         return reply('La partida cambió. Revisá el estado actualizado antes de volver a actuar.', id)
+      if(uid&&g.players[i].withdrawn)return reply('Ya abandonaste esta partida.',id)
       if (g.state === 'finished'||g.state==='waiting') g.at = Math.max(g.at, now)
       const caughtUp = advance(g, now)
       if (!caughtUp || !uid) {

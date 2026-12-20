@@ -1,3 +1,12 @@
+# Imperium 3.3.0 · Imperios sin líder
+
+- Al abandonar un duelo en curso, el jugador puede vaciar sus territorios (sin propiedades, ampliaciones ni defensas) o conservarlos como regiones independientes con su infraestructura y configuración. Se devuelven primero las expediciones y refuerzos pendientes; soldados y trabajadores forman una sola guarnición en la capital original del mundo actual o la primera base disponible. Las demás regiones quedan sin guarnición. Las propiedades no acumulan ingresos para una cuenta neutral y vuelven a producir para quien las conquiste, según la red energética. Se cierran propuestas, pactos, préstamos y alquileres entre los jugadores; no se transfieren saldos personales.
+- El otro jugador sigue jugando. En Duelo se registra la victoria por abandono y se habilita el juego libre; en las dos Odiseas continúa la progresión de 40 mundos con objetivos y transportes individuales, sin victoria compartida automática. Se eliminan los plazos de la partida y del turno restantes; cada turno del único jugador cierra una ronda. Si también abandona, el encuentro se cierra y conserva cualquier resultado anterior. Las invitaciones pendientes se cancelan como antes.
+- La retirada se registra en el historial de la cuenta y no admite volver a participar. No se modifica el estado de las partidas previamente cerradas en 3.2.0 ni los guardados individuales. Actualizar ambos clientes antes de utilizar el cambio; no se modificaron las reglas de Firebase. El árbitro opcional requiere desplegar el código actualizado si se usa.
+- Validación: 32 pruebas de motor, Firestore emulado (transacciones, permisos y abandono), Chromium con dos móviles simulados, sincronización de perfiles y campañas. Pendiente prueba con dispositivos físicos y unificación restante de paneles.
+
+---
+
 # Imperium 3.2.0 · Abandono de campañas y duelos
 
 - Abandono confirmado en las cuatro campañas individuales: se detiene la producción y se conserva el último guardado, sincronizable con la cuenta. El menú distingue abandonar de salir; la campaña abandonada no puede reanudarse, pero admite empezar otra en ese espacio. Las demás campañas y los logros se conservan.

@@ -353,7 +353,7 @@ var ImperiumEngine = (() => {
         };
       }
       var turn = (g) => g.o.clock === "turn";
-      var coop = (g) => g.o.kind === "coop";
+      var coop = (g) => g.o.kind === "coop" && !g.players.some((p) => p.withdrawn);
       var world = (g, i) => g.worlds[g.players[i].n];
       var owned = (w, i) => w.zones.filter((z) => z.owner === i);
       var active = (g, p, k) => p.effects[k] > g.round;
@@ -373,8 +373,8 @@ var ImperiumEngine = (() => {
             const ai2 = g.o.ai && k === 7;
             return {
               ...z,
-              cap,
-              owner: cap >= 0 ? cap : ai2 ? 2 : -1,
+              cap: cap >= 0 && g.players[cap]?.withdrawn ? -1 : cap,
+              owner: cap >= 0 ? g.players[cap]?.withdrawn ? -1 : cap : ai2 ? 2 : -1,
               d: cap >= 0 ? 0 : Math.round(z.d * (coop(g) ? 1.65 : 1) * (ai2 ? 1.6 : 1))
             };
           });
@@ -454,6 +454,7 @@ var ImperiumEngine = (() => {
       }
       function accrue(g, ms) {
         for (const [i, p] of g.players.entries()) {
+          if (p.withdrawn) continue;
           const e = economy(g, i);
           const raw = Math.round(ms * e.rate + p.carry);
           const gain = Math.floor(raw / STEP);
@@ -470,7 +471,7 @@ var ImperiumEngine = (() => {
       }
       function graduate(g) {
         for (const p of g.players)
-          if (p.course && p.course.due <= (turn(g) ? g.round : g.at)) {
+          if (!p.withdrawn && p.course && p.course.due <= (turn(g) ? g.round : g.at)) {
             const n = p.course.size;
             p.army += n;
             p.stats.formed += n;
@@ -503,7 +504,7 @@ var ImperiumEngine = (() => {
           "result"
         );
         for (let i = 0; i < 2; i++)
-          if (winner === 2 || winner === i)
+          if (winner === 2 || winner === i && g.o.kind !== "coop")
             unlock(g, i, winner === 2 ? "Dos banderas, un destino" : "Corona imperial");
       }
       function goals(g, i) {
@@ -535,12 +536,13 @@ var ImperiumEngine = (() => {
       function evaluate(g, boundary = false) {
         releaseSupport(g);
         for (const [i, p] of g.players.entries()) {
+          if (p.withdrawn) continue;
           if (p.stats.conquests) unlock(g, i, "Frontera abierta");
           if (p.stats.defenses) unlock(g, i, "Escudo de acero");
           if (p.stats.trades) unlock(g, i, "Palabra empe\xF1ada");
           if (p.stats.formed) unlock(g, i, "Primera promoci\xF3n");
           if (p.n > 1) unlock(g, i, "Rumbo a las estrellas");
-          if (p.ready || g.state !== "active" || g.result && g.result.winner !== i && g.result.winner !== 2)
+          if (p.ready || g.state !== "active" || g.result && g.result.winner !== i && g.result.winner !== 2 && !g.players[1 - i].withdrawn)
             continue;
           const w = world(g, i);
           const eligible = g.o.goal !== "military" && !g.pending.length && Object.values(goals(g, i)).every(([x, y]) => x >= y);
@@ -554,7 +556,7 @@ var ImperiumEngine = (() => {
             p.streak = Math.min(3, Math.floor((g.at - p.since) / STEP));
           }
           const military = g.o.goal !== "economic" && w.zones.every(
-            (z) => z.owner === i || coop(g) && z.owner === 1 - i || g.o.kind === "race" && z.cap === 1 - i
+            (z) => z.owner === i || coop(g) && z.owner === 1 - i || g.o.kind === "race" && z.cap === 1 - i && !g.players[1 - i].withdrawn
           );
           const reason = military ? "Dominio militar" : p.streak >= 3 ? "Hegemon\xEDa econ\xF3mica" : null;
           if (!reason) continue;
@@ -582,6 +584,7 @@ var ImperiumEngine = (() => {
       function transferZone(g, w, z, to) {
         const from = z.owner;
         z.owner = to;
+        delete z.vacated;
         z.d = 0;
         for (const b of z.props) {
           b.owner = to;
@@ -660,7 +663,7 @@ var ImperiumEngine = (() => {
             note(g, p.name + (g.o.fog === true ? " envi\xF3 una expedici\xF3n a " : " envi\xF3 " + n + " soldados a ") + z.name + ". Defensa pendiente.", "attack");
           }
         } else {
-          const allied = coop(g) || g.pacts.Alianza > g.round;
+          const allied = !g.players[1 - i].withdrawn && (coop(g) || g.pacts.Alianza > g.round);
           if (a.type === "support") {
             check(
               allied && g.players[1 - i].n === p.n && !g.players[1 - i].ready && !g.support.some((x) => x.from === i),
@@ -885,7 +888,9 @@ var ImperiumEngine = (() => {
       function providence(g, k = randomInt(cards.length), who = randomInt(2)) {
         const [title, id] = cards[k];
         for (const i of ["boom", "crisis", "loss", "bonus"].includes(id) ? [0, 1] : [who]) {
-          const p = g.players[i], w = world(g, i);
+          const p = g.players[i];
+          if (p.withdrawn) continue;
+          const w = world(g, i);
           let desc = "3 ciclos";
           if (id === "loss") {
             const n = Math.floor(p.army / 10);
@@ -974,7 +979,7 @@ var ImperiumEngine = (() => {
         if (!turn(g)) {
           times.push(g.next, ...g.pending.map((a) => a.due));
           for (const p of g.players)
-            times.push(
+            if (!p.withdrawn) times.push(
               p.course?.due,
               !g.result && !p.ready && p.since != null && p.streak < 3 ? p.since + 3 * STEP : null
             );
@@ -983,6 +988,7 @@ var ImperiumEngine = (() => {
         return Number.isFinite(n) ? n : null;
       }
       function timeout(g) {
+        if (g.players.some((p) => p.withdrawn)) return finish(g, -1, "Plazo cumplido sin completar la misi\xF3n");
         if (coop(g)) return finish(g, -1, "Plazo cumplido sin completar la misi\xF3n");
         const score = g.players.map((p, i) => [
           p.n,
@@ -997,7 +1003,7 @@ var ImperiumEngine = (() => {
       }
       function renew(g) {
         if (g.state !== "active") return;
-        for (let i = 0; i < 2; i++) train(g, i, true);
+        for (let i = 0; i < 2; i++) if (!g.players[i].withdrawn) train(g, i, true);
         evaluate(g);
       }
       function advance(g, now) {
@@ -1018,7 +1024,7 @@ var ImperiumEngine = (() => {
           evaluate(g);
           if (g.end && g.end <= time && !g.result) timeout(g);
           if (g.turnEnd && time >= g.turnEnd && !g.result)
-            finish(g, coop(g) ? -1 : 1 - g.turn, "Plazo de turno vencido");
+            finish(g, coop(g) || g.players.some((p) => p.withdrawn) ? -1 : 1 - g.turn, "Plazo de turno vencido");
           renew(g);
           if (time >= now || g.state !== "active") return true;
         }
@@ -1053,7 +1059,7 @@ var ImperiumEngine = (() => {
           q.n++;
           arrive(g, j);
         }
-        if (!g.players.some((x) => x.n === w.number)) delete g.worlds[w.number];
+        if (!g.players.some((x) => !x.withdrawn && x.n === w.number)) delete g.worlds[w.number];
         g.offers = g.offers.filter((x) => !["Territorio", "Propiedad", "Alquiler"].includes(x.kind));
       }
       function manage(g, i, a) {
@@ -1117,7 +1123,8 @@ var ImperiumEngine = (() => {
         g.powerVotes ??= [false, false];
         g.powerVotes[i] = flag(enabled);
         note(g, g.players[i].name + (enabled ? " acepta la nueva econom\xEDa." : " retir\xF3 su consentimiento."), "economy");
-        if (!g.powerVotes.every(Boolean)) return;
+        if (!g.players[1 - i].withdrawn && !g.powerVotes.every(Boolean)) return;
+        if (!enabled) return;
         for (const w of Object.values(g.worlds)) for (const z of w.zones) for (const b of z.props) P.retrofit(b);
         for (const p of g.players) {
           p.auto = true;
@@ -1127,37 +1134,90 @@ var ImperiumEngine = (() => {
         delete g.powerVotes;
         note(g, "Ambos imperios actualizaron la econom\xEDa. Las instalaciones alquiladas conservan autonom\xEDa de transici\xF3n y los cursos pagos siguen vigentes.", "economy");
       }
-      function abandon(g, i) {
-        check(g.players[i] && !g.abandoned, "La partida ya fue abandonada.");
-        check(["waiting", "active"].includes(g.state), "La partida ya finaliz\xF3.");
-        g.abandoned = { by: i, at: g.at };
+      function abandon(g, i, disposition) {
+        const p = g.players[i], q = g.players[1 - i];
+        check(p && !p.withdrawn && !g.abandoned, "La partida ya fue abandonada.");
+        check(["waiting", "active", "finished"].includes(g.state), "La partida ya finaliz\xF3.");
         if (g.state === "waiting") {
+          g.abandoned = { by: i, at: g.at };
           g.state = "cancelled";
-          note(g, "Invitaci\xF3n cancelada por " + g.players[i].name + ".", "result");
+          note(g, "Invitaci\xF3n cancelada por " + p.name + ".", "result");
           return;
         }
-        const reason = "Abandono de " + g.players[i].name;
-        if (!g.result) finish(g, coop(g) ? -1 : 1 - i, reason);
-        else {
-          g.state = "finished";
-          for (const a of g.pending) g.players[a.from].army += a.n;
-          g.pending = [];
-          g.offers = [];
-          releaseSupport(g, true);
-          note(g, reason + " \xB7 Se conserva el resultado original.", "result");
-        }
+        check(g.state === "active" || q.withdrawn, "La partida ya finaliz\xF3.");
+        one(disposition, ["empty", "garrison"]);
+        for (const a of g.pending) g.players[a.from].army += a.n;
+        g.pending = [];
+        releaseSupport(g, true);
+        g.offers = [];
+        g.loans = [];
+        g.pacts = {};
         g.votes = {};
+        delete g.powerVotes;
+        const current = world(g, i), zones = owned(current, i);
+        const base = zones.find((z) => z.cap === i) || zones[0];
+        for (const w of Object.values(g.worlds)) for (const z of w.zones) {
+          for (const b of z.props) if (b.tenant != null) {
+            delete b.tenant;
+            delete b.until;
+          }
+          if (z.owner !== i) continue;
+          z.owner = -1;
+          z.cap = -1;
+          z.d = 0;
+          if (disposition === "empty") {
+            z.props = [];
+            delete z.plots;
+            delete z.vacated;
+          } else {
+            z.vacated = true;
+            if (z === base) z.d = p.army + p.work;
+            for (const b of z.props) b.owner = -1;
+          }
+        }
+        p.withdrawn = { at: g.at, disposition };
+        p.army = 0;
+        p.work = 0;
+        p.auto = false;
+        p.ready = false;
+        p.ship = false;
+        p.since = null;
+        p.streak = 0;
+        delete p.course;
+        note(g, p.name + " abandon\xF3 su imperio. " + (disposition === "empty" ? "Territorios desocupados sin infraestructura." : "Infraestructura conservada; las tropas defienden la antigua capital o la primera base disponible."), "result");
+        if (q.withdrawn) {
+          g.state = "finished";
+          g.end = null;
+          g.turnEnd = null;
+          if (!g.result) g.result = { winner: -1, reason: "Ambos jugadores abandonaron", at: g.at, stats: g.players.map((p2) => ({ ...p2.stats })) };
+          return;
+        }
+        if (g.o.kind === "duel" && !g.result) {
+          finish(g, 1 - i, "Abandono de " + p.name);
+          g.state = "active";
+        }
+        if (g.state === "active") {
+          if (g.turn === i) g.used = false;
+          g.turn = 1 - i;
+          g.turnEnd = null;
+          g.end = null;
+          q.streak = 0;
+          q.since = null;
+          note(g, q.name + " puede seguir jugando sin esperar al otro jugador.", "turn");
+        }
       }
       function command(g, i, a) {
-        if (a.type === "abandon") return abandon(g, i);
-        check(!g.abandoned, "La partida fue abandonada. Cre\xE1 una partida nueva.");
+        if (a.type === "abandon") return abandon(g, i, a.disposition);
+        check(!g.abandoned && !g.players[i]?.withdrawn, "La partida fue abandonada. Cre\xE1 una partida nueva.");
+        const alone = !!g.players[1 - i]?.withdrawn;
+        if (alone) check(!["propose", "accept", "reject", "cancel", "support", "rematch"].includes(a.type), "El otro jugador abandon\xF3 la partida.");
         const p = g.players[i], w = world(g, i), r = rules(w), mine = !turn(g) || g.turn === i;
         if (g.state === "finished" || g.result && a.type === "rematch") {
           one(a.type, ["continue", "rematch"]);
           check(!g.rematch, "La revancha ya existe.");
           g.votes[i] = a.type;
           note(g, p.name + (a.type === "continue" ? " quiere seguir jugando." : " solicita revancha."));
-          if (g.votes[1 - i] === a.type) {
+          if (alone || g.votes[1 - i] === a.type) {
             if (a.type === "rematch") {
               g.state = "finished";
               return "rematch";
@@ -1169,6 +1229,7 @@ var ImperiumEngine = (() => {
             g.votes = {};
             g.used = false;
             for (const [j, q] of g.players.entries()) {
+              if (q.withdrawn) continue;
               const wj = world(g, j);
               q.ready = false;
               if (!owned(wj, j).length) {
@@ -1212,10 +1273,10 @@ var ImperiumEngine = (() => {
               case "end":
                 check(turn(g));
                 p.stats.turns = (p.stats.turns || 0) + 1;
-                g.turn = 1 - i;
-                g.turnEnd = !g.result && g.o.turnHours ? g.at + g.o.turnHours * H : null;
+                g.turn = alone ? i : 1 - i;
+                g.turnEnd = !alone && !g.result && g.o.turnHours ? g.at + g.o.turnHours * H : null;
                 g.used = false;
-                if (g.turn === 0) cycle(g);
+                if (alone || g.turn === 0) cycle(g);
                 note(g, "Turno de " + g.players[g.turn].name + ".", "turn");
                 break;
               case "defend": {
@@ -1317,11 +1378,12 @@ var ImperiumEngine = (() => {
           used: g.used,
           turnEnd: g.turnEnd,
           end: g.end,
-          state: g.state,
+          state: p.withdrawn ? "finished" : g.state,
           abandoned: g.abandoned,
           p,
           rival: q && {
             name: q.name,
+            withdrawn: q.withdrawn,
             color: q.color,
             sigil: q.sigil,
             n: q.n,
@@ -1330,8 +1392,8 @@ var ImperiumEngine = (() => {
             ...visible || g.result ? { army: q.army, work: q.work, money: q.money, stats: q.stats } : {}
           },
           world: w,
-          e: w && economy(g, i),
-          goals: w && goals(g, i),
+          e: w && !p.withdrawn && economy(g, i),
+          goals: w && !p.withdrawn && goals(g, i),
           offers: g.offers,
           loans: g.loans,
           pacts: g.pacts,
@@ -1579,6 +1641,7 @@ var ImperiumEngine = (() => {
       function record(g) {
         if (g.players.length !== 2) return;
         for (const [i, p] of g.players.entries()) {
+          if (p.withdrawn) continue;
           const w = g.worlds[p.n], s2 = p.stats, own = w.zones.filter((z) => z.owner === i);
           const won = g.result && (g.result.winner === i || g.result.winner === 2);
           const coop = g.o.kind === "coop", race = g.o.kind === "race", end = won && p.n === 40 && p.completed === 40;
@@ -1623,7 +1686,7 @@ var ImperiumEngine = (() => {
             help: s2.help,
             orbit: p.n,
             race: race ? completed : 0,
-            team: +!!(coop && won),
+            team: +!!(coop && won && g.result.winner === 2),
             stars: coop ? completed : 0,
             relay: s2.turns
           };

@@ -57,8 +57,8 @@
       id,
       i,
       private: true,
-      at: g.at,
-      state: g.state,
+      at: p.withdrawn?.at ?? g.at,
+      state: p.withdrawn?'finished':g.state,
       kind: g.o.kind,
       clock: g.o.clock,
       name: p.name,
@@ -68,8 +68,9 @@
       turnEnd: g.turnEnd ?? null,
       ends: g.end ?? null,
       honors: p.honors || {},
-      completedAt: g.result?.at ?? null,
-      result: g.state==='cancelled'?'Invitación cancelada':g.result?.reason || '',
+      completedAt: p.withdrawn?.at ?? g.result?.at ?? null,
+      withdrawn:p.withdrawn||null,
+      result: p.withdrawn?'Abandono voluntario':g.state==='cancelled'?'Invitación cancelada':g.result?.reason || '',
       abandoned:g.abandoned,
       winner: g.result?.winner ?? null,
     }
@@ -193,6 +194,7 @@
         // Un conflicto nunca vuelve a ejecutar automáticamente esa misma orden sobre otro estado.
         if (a.rev !== g.rev)
           throw invalid('La partida cambió. Revisá el estado antes de repetir la orden.')
+        if(g.players[i].withdrawn)throw invalid('Ya abandonaste esta partida.')
         if (
           a.type === 'catchup' &&
           (g.state !== 'active' ||

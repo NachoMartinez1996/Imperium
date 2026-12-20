@@ -174,26 +174,66 @@ test('propiedad transferida a terreno ampliado; oferta territorial caduca al amp
  assert.equal(w.zones[sector].owner,1);assert.equal(P.plots(w.zones[sector]),4)
 })
 
-test('abandono voluntario fuera de turno, cierre definitivo y Odisea cooperativa',()=>{
- for(const clock of ['turn','live','delay'])for(const kind of ['duel','race','coop']){
-  const g=game(clock,{kind})
-  act(g,1,'abandon')
-  assert.equal(g.state,'finished');assert.equal(g.result.winner,kind==='coop'?-1:0);assert.equal(g.abandoned.by,1)
-  const old=structuredClone(g)
-  E.advance(g,g.at+100*E.STEP)
-  assert.deepEqual(g,old)
-  assert.throws(()=>act(g,0,'continue'),E.Invalid)
-  assert.throws(()=>act(g,0,'abandon'),E.Invalid)
+test('abandono voluntario: guarnición, vaciado, turno único y cierre del último imperio',()=>{
+ for(const clock of ['turn','live','delay'])for(const kind of ['duel','race','coop'])for(const disposition of ['empty','garrison']){
+  const g=game(clock,{kind}),w=g.worlds[1],p=g.players[1],q=g.players[0],cap=w.zones.find(z=>z.cap===1),extra=w.zones.find(z=>z.cap<0)
+  extra.owner=1;cap.plots=5
+  cap.props=[{id:800,owner:1,kind:18,level:2,invested:900,rent:false}]
+  p.army=70;p.work=30
+  g.pending.push({id:801,from:1,to:0,zone:0,n:20,due:999999})
+  g.support.push({from:1,n:10,zone:2,world:1,until:5})
+  act(g,1,'abandon',{disposition})
+  assert.equal(g.state,'active');assert.equal(g.turn,0)
+  assert.equal(g.result?.winner,kind==='duel'?0:undefined)
+  assert.equal(p.withdrawn.disposition,disposition)
+  assert.equal(cap.owner,-1);assert.equal(cap.cap,-1)
+  assert.equal(extra.owner,-1);assert.equal(extra.d,0)
+  assert.equal(cap.d,disposition==='garrison'?130:0)
+  assert.equal(cap.props.length,disposition==='garrison'?1:0)
+  if(disposition==='garrison'){assert.equal(cap.props[0].owner,-1);assert.equal(cap.props[0].level,2);assert.equal(cap.plots,5)}
+  else assert.equal(P.plots(cap),3)
+  assert.equal(g.pending.length,0);assert.equal(g.support.length,0);assert.equal(p.army,0);assert.equal(p.work,0)
+  const money=p.money,before=q.money
+  if(clock==='turn'){act(g,0,'end');assert.equal(g.turn,0);assert.equal(g.round,2)}
+  else E.advance(g,E.STEP)
+  assert.ok(q.money>before);assert.equal(p.money,money);assert.equal(p.army,0)
+  assert.throws(()=>act(g,1,'recruit',{n:1}),E.Invalid)
+  assert.throws(()=>act(g,0,'propose'),E.Invalid)
+  assert.equal(E.view(g,1).state,'finished');assert.equal(E.view(g,0).state,'active')
+  // Conquista e infraestructura heredada, sin espera de defensa ni consentimiento.
+  w.zones[cap.links[0]].owner=0;q.army=500
+  act(g,0,'attack',{zone:w.zones.indexOf(cap),n:200})
+  assert.equal(cap.owner,0);assert.equal(cap.d,0)
+  if(disposition==='garrison')assert.equal(cap.props[0].owner,0)
+  act(g,0,'abandon',{disposition:'empty'})
+  assert.equal(g.state,'finished')
+  const old=structuredClone(g);E.advance(g,g.at+100*E.STEP);assert.deepEqual(g,old)
  }
  const waiting=E.create(game().o,A,0)
- act(waiting,0,'abandon')
- assert.equal(waiting.state,'cancelled')
- assert.equal(waiting.result,null)
+ act(waiting,0,'abandon');assert.equal(waiting.state,'cancelled')
  assert.throws(()=>E.join(waiting,D,0),E.Invalid)
- assert.equal(E.view(waiting,0).state,'cancelled')
  const g=game()
  g.result={winner:1,reason:'Victoria anterior',at:0,stats:g.players.map(p=>({...p.stats}))}
- act(g,0,'abandon')
- assert.equal(g.result.winner,1)
+ act(g,0,'abandon',{disposition:'empty'})
  assert.equal(g.result.reason,'Victoria anterior')
+})
+test('Odiseas continúan tras abandono, compran un transporte y avanzan solas',()=>{
+ for(const kind of ['race','coop'])for(const i of [0,1]){
+  const g=game('turn',{kind}),q=g.players[i]
+  act(g,1-i,'abandon',{disposition:'garrison'})
+  g.worlds[1].zones.forEach(z=>z.owner=i)
+  E.evaluate(g);assert.equal(q.ready,true)
+  q.money=1e9;act(g,i,'ship');act(g,i,'travel')
+  assert.equal(q.n,2);assert.equal(g.players[1-i].n,1)
+  assert.equal(g.worlds[2].zones.filter(z=>z.owner===1-i).length,0)
+  assert.equal(E.view(g,1-i).state,'finished')
+  require('../server/honors.cjs').record(g)
+  // Completar el mundo 40 en solitario no concede una victoria cooperativa compartida.
+  q.n=40;g.worlds[40]=g.worlds[2];delete g.worlds[2]
+  g.worlds[40].number=40;g.worlds[40].zones.forEach(z=>z.owner=i)
+  E.evaluate(g)
+  assert.equal(g.result.winner,i)
+  assert.equal(g.state,'finished')
+  act(g,i,'continue');assert.equal(g.state,'active')
+ }
 })

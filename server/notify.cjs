@@ -1,7 +1,7 @@
 // Los avisos se ponen en cola en la misma transacción que concede el turno.
 function queueTurn(tx, db, id, g) {
   const ref = db.collection('mpNotices').doc(id)
-  if (g.state !== 'active' || g.o.clock !== 'turn') {
+  if (g.state !== 'active' || g.o.clock !== 'turn' || g.players.some(p=>p.withdrawn)) {
     if (g.turnNotice) {
       tx.delete(ref)
       delete g.turnNotice
