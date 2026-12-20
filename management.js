@@ -1,3 +1,43 @@
+// Componentes de presentación compartidos. No ejecutan órdenes ni alteran guardados.
+function campaignMap({zones,selected,earth,zoom,color,marker,selectAttr,zoomAttr,title,detail,difficulty,legend,mp=false}){
+  const id=mp?'mpEarth':'earth'
+  const labels=legend.map(([symbol,name,c])=>'<small class="mapKey"><b style="color:'+c+'">'+symbol+'</b> '+name+'</small>').join('')
+  return '<div class="row mapHeader"><div><small>'+title+'</small><small>'+detail+'</small></div><b class="lock" aria-label="Dificultad actual">'+difficulty+'</b><button '+zoomAttr+' aria-pressed="'+zoom+'">'+(zoom?'Reducir':'Ampliar')+'</button></div>'+
+    '<div class="map campaignMap" data-selected="'+selected+'" data-zoom="'+zoom+'"><svg '+(mp?'class="mpMap" ':'')+'viewBox="0 0 1080 486" aria-label="Mapa de territorios" style="'+(zoom?'min-width:940px':'')+'"><defs><clipPath id="'+id+'"><path d="'+(earth?land:'')+'"/></clipPath></defs><g '+(earth?'clip-path="url(#'+id+')"':'')+'>'+
+    zones.map((z,i)=>'<polygon '+selectAttr(i)+' points="'+cell(z,zones)+'" fill="'+color(z)+'" fill-opacity="'+(i===selected?.78:.38)+'" stroke="#142342" stroke-width="3"/>').join('')+'</g>'+
+    zones.map((a,i)=>a.links.filter(j=>j>i).map(j=>'<path pointer-events="none" d="M'+a.x+' '+a.y+'L'+zones[j].x+' '+zones[j].y+'" stroke="#d4e6ff99" stroke-width="3" stroke-dasharray="7 6"/>').join('')).join('')+
+    zones.map((z,i)=>{const label=String(marker(z,i));return '<g '+selectAttr(i)+' transform="translate('+z.x+' '+z.y+')"><circle r="39" fill="transparent"/><circle r="30" fill="#071326" stroke="'+(i===selected?'white':color(z))+'" stroke-width="'+(i===selected?7:4)+'"/><text text-anchor="middle" y="9" font-size="'+Math.min(26,Math.floor(81/Math.max(1,label.length)))+'" font-weight="bold" fill="'+(mp?'#f1f6ff':color(z))+'">'+label+'</text></g>'}).join('')+'</svg></div><div class="mapLegend">'+labels+'</div>'
+}
+function campaignMapScroll(map,old,zone){
+  if(!map||!zone)return
+  map.scrollLeft=old
+  const x=zone.x*map.firstElementChild.getBoundingClientRect().width/1080
+  if(x<old+20||x>old+map.clientWidth-20)map.scrollLeft=x-map.clientWidth/2
+}
+function campaignResources({money,army,workers,income,incomeLabel,territories,mp=false}){
+  const items=[['money','Monedas',fmt(money)],['army','En armas',fmt(army)],['workers','Trabajando',fmt(workers)],['income',incomeLabel,income],['territories','Dominio',territories+'/15']]
+  return '<div class="stats campaignStats'+(mp?' mpStats':'')+'" aria-label="Tus recursos">'+items.map(([key,label,value])=>'<div><small>'+label+'</small><b data-resource="'+key+'">'+value+'</b></div>').join('')+'</div>'
+}
+function campaignNav(items,secondary=false){
+  return '<'+(secondary?'div class="missionBar campaignActions"':'nav class="campaignNav" aria-label="Paneles de campaña"')+'>'+items.map(({label,icon,attr,active})=>'<button type="button" '+attr+(active?' class="on" aria-current="page"':'')+'>'+(icon?'<span aria-hidden="true">'+icon+'</span> ':'')+label+'</button>').join('')+'</'+(secondary?'div':'nav')+'>'
+}
+function campaignPropertyCard({b,description,status,controls,next,extra='',locked=false }){
+  return '<article class="owned"><div class="row"><h3>'+icon(b.kind)+props[b.kind][0]+' · Nivel '+b.level+'</h3>'+(status?'<b>'+status+'</b>':'')+'</div><p>'+description(b)+'</p>'+
+    (b.legacyPower?'<small>Autonomía de transición: '+b.legacyPower+' ⚡ solo para esta propiedad.</small>':'')+
+    (controls?'<div class="propertyButtons">'+controls+'</div>':'')+extra+(locked?'':b.level<3?next:'<p>Nivel máximo alcanzado</p>')+'</article>'
+}
+function campaignRecruitment({unit,input,labelFor,presets,action,helpId}){
+  return '<h3>Reclutamiento</h3><p>'+fmt(unit)+' monedas por soldado</p><div class="recruitRow"><label for="'+labelFor+'">Soldados</label>'+input+presets+'</div>'+action+'<p id="'+helpId+'" aria-live="polite"></p>'
+}
+function campaignResult({won,title,body,header='',summary=''}){
+  return '<section role="status" class="result '+(won?'win':'loss')+'">'+header+(won?'<div class="victoryStar" aria-hidden="true">✦</div>':'')+'<h1>'+title+'</h1>'+summary+body+'</section>'
+}
+function campaignDefense(body){
+  return '<section class="threat" aria-label="Defensa pendiente">'+body+'</section>'
+}
+function campaignTraining({text,extra='',controls=''}){
+  return '<h3>🎖️ Academia militar</h3><p>'+text+'</p>'+extra+controls
+}
 // Gestión local de edificios. Los presupuestos no modifican el guardado.
 let category='Todas'
 // El mismo catálogo visual para campañas individuales y multijugador.
@@ -93,8 +133,8 @@ function preview(scope){
 const academyLevel=()=>allHoldings(s).reduce((best,p)=>p.kind===academy&&p.rent?Math.max(best,p.level):best,0)
 function trainingInfo(){
   const power=powerTotals()
-  return '<h3>🎖️ Academia militar</h3><p>'+ (s.autoTraining===false?'Formación automática desactivada.':power.soldiers?'Formación automática: '+fmt(power.soldiers)+' soldados por minuto, sin costo por curso.':'Construí una academia y alimentala con energía para formar soldados.')+'</p>'+
-    (s.course?'<p>Curso pagado antes de la actualización: '+soldiers(s.course.size)+' se incorporarán automáticamente al finalizar.</p>':'')
+  return campaignTraining({text:s.autoTraining===false?'Formación automática desactivada.':power.soldiers?'Formación automática: '+fmt(power.soldiers)+' soldados por minuto, sin costo por curso.':'Construí una academia y alimentala con energía para formar soldados.',extra:s.course?'<p>Curso pagado antes de la actualización: '+soldiers(s.course.size)+' se incorporarán automáticamente al finalizar.</p>':''})
+
 }
 function train(){/* No se cobran nuevos cursos. */}
 function collectTroops(){settle();sync()}

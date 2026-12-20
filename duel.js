@@ -17,7 +17,7 @@
     delay: 'Tiempo real con defensa',
   }
   const wins = { both: 'Militar o económica', military: 'Militar', economic: 'Económica' }
-  const pages = ['Territorios', 'Ejército', 'Propiedades', 'Diplomacia', 'Objetivos', 'Informes']
+  const pages = ['Mapa', 'Ejército', 'Propiedades', 'Diplomacia', 'Objetivos', 'Estadísticas']
   const invitation = () => location.hash.match(/^#duelo=([a-f0-9]{24})$/)?.[1] || ''
   const opt = (pairs, selected) =>
     Object.entries(pairs)
@@ -26,15 +26,14 @@
           `<option value="${esc(k)}" ${String(selected) === k ? 'selected' : ''}>${esc(v)}</option>`,
       )
       .join('')
-  const choice = (title, name, list, selected) =>
-    `<label>${title}<select name="${name}">${opt(list, selected)}</select></label>`
+  const choice = (title, name, list, selected, inline=false) =>
+    `<label ${inline?'class="row"':''}>${title}<select name="${name}">${opt(list, selected)}</select></label>`
   const amount = (title, name, n = 1, min = 1, max = 1000000000) =>
     `<label>${title}<input type="number" inputmode="numeric" name="${name}" min="${min}" max="${max}" value="${n}" required></label>`
   const btn = (title, act, data = '', off = false, style = '') =>
     `<button type="button" class="${style}" data-act="${act}" data-value="${esc(data)}" ${off ? 'disabled' : ''}>${title}</button>`
   const card = (title, html) => `<article><h3>${title}</h3>${html}</article>`
   const row = (...items) => `<div class="mpRow">${items.join('')}</div>`
-  const stat = (label, x) => `<div><small>${label}</small><b>${x}</b></div>`
   const form = (type, contents, button, disabled = false) =>
     `<form data-form="${type}">${contents}<button class="primary" ${disabled ? 'disabled' : ''}>${button}</button></form>`
   let f,
@@ -65,6 +64,7 @@
     panel = 0,
     estateCategory = 'Todas',
     selected = 0,
+    mapZoom = false,
     screen = 'lobby',
     archive = [],
     cursor,
@@ -329,6 +329,7 @@
     privateGame = isPrivate
     screen = 'match'
     panel = 0
+    mapZoom = false
     estateCategory = 'Todas'
     selected = 0
     status = ''
@@ -478,25 +479,13 @@
   function timeline() {
     const result = v.result
     const stats = (p) =>
-      Object.entries({
-        income: 'Monedas generadas',
-        formed: 'Egresados',
-        loss: 'Bajas',
-        conquests: 'Conquistas',
-        trades: 'Acuerdos',
-        attacks: 'Ataques',
-        defenses: 'Defensas exitosas',
-        built: 'Construcciones',
-      })
-        .map(([k, label]) => stat(label, fmt(p[k])))
-        .join('')
+      '<h3>Campaña militar</h3>'+pairs([['Conquistas',p.conquests||0],['Ataques',p.attacks||0],['Defensas exitosas',p.defenses||0],['Bajas propias',p.loss||0],['Soldados formados',p.formed||0]])+
+      '<h3>Economía y diplomacia</h3>'+pairs([['Monedas generadas',p.income||0],['Construcciones',p.built||0],['Acuerdos',p.trades||0]])
     const events = archive.length ? [...v.log.filter((x) => x.id > archive[0].id), ...archive] : v.log
     return (
       card(
         'Estadísticas de tu imperio',
-        '<div class="mpStats">' +
-          stats(v.p.stats) +
-          '</div><p>🏅 ' +
+        stats(v.p.stats) + '<p>🏅 ' +
           (accountHonors.earnedTitles(v.p.honors).join(' • ') ||
             v.p.awards.join(' • ') ||
             'Sin logros todavía') +
@@ -504,7 +493,7 @@
           btn('Ver logros de la cuenta', 'honors'),
       ) +
       (result
-        ? card('Rival al cierre', '<div class="mpStats">' + stats(result.stats[1 - v.i]) + '</div>')
+        ? card('Rival al cierre', stats(result.stats[1 - v.i]))
         : '') +
       card(
         'Centro de notificaciones',
@@ -528,27 +517,25 @@
     archive.push(...docs.docs.flatMap((d) => JSON.parse(d.data().json).reverse()))
     drawMP()
   }
+  function mapView(){
+    const {world:w,p,rival:q,i}=v
+    const color=z=>z.owner===i?p.color:z.owner===1-i?q.color:z.owner===2?'#ff798f':'#899dc4'
+    return campaignMap({zones:w.zones,selected,earth:w.mode===0||w.number===1,zoom:mapZoom,color,
+      marker:z=>z.owner===i?'◆':z.owner===1-i?q.sigil:z.d,
+      selectAttr:k=>'data-act="sector" data-value="'+k+'"',zoomAttr:'data-act="zoomMap"',
+      title:esc(w.name)+(v.o.kind==='duel'?'':' · '+p.n+'/40'),detail:'Ronda '+v.round,difficulty:esc(rules(w).name),
+      legend:[['◆','Vos',p.color],...(!q.withdrawn?[[q.sigil,esc(q.name),q.color]]:[]),['○','Neutral','#899dc4'],['○','IA','#ff798f']],mp:true})
+  }
+  function navigation(){
+    const item=(label,index,icon)=>({label,icon,attr:'data-act="page" data-value="'+index+'"',active:panel===index})
+    return campaignNav(pages.slice(0,3).map((label,i)=>item(label,i,['🌐','⚔️','🏙️'][i])))+
+      campaignNav([...([4,3,5].map(i=>item(pages[i],i))),{label:'Logros',attr:'data-act="honors"'}],true)
+  }
   function mapPanel(mine) {
     const { world: w, p, rival: q, i } = v,
       z = w.zones[selected]
-    const earth = w.mode === 0 || w.number === 1
-    const color = (j) => (j === i ? p.color : j === 1 - i ? q.color : j === 2 ? '#ff7992' : '#adc1dd')
     const owner = (j) =>
-      j === i ? 'Vos' : j === 1 - i ? esc(q.name) : j === 2 ? 'Custodia' : 'Independiente'
-    const map = `<svg class="mpMap" viewBox="0 0 1080 486" aria-label="Sectores de ${esc(w.name)}"><defs><clipPath id="mpEarth"><path d="${earth ? land : ''}"/></clipPath></defs>
- <g ${earth ? 'clip-path="url(#mpEarth)"' : ''}>${w.zones.map((t, k) => `<polygon data-act="sector" data-value="${k}" points="${cell(t, w.zones)}" fill="${color(t.owner)}" opacity="${k === selected ? 0.9 : 0.42}" stroke="#081226" stroke-width="4"/>`).join('')}</g>
- ${w.zones
-   .map((t, k) =>
-     t.links
-       .filter((j) => j > k)
-       .map(
-         (j) =>
-           `<path d="M${t.x} ${t.y}L${w.zones[j].x} ${w.zones[j].y}" pointer-events="none" stroke="#daeaff88" stroke-dasharray="8 5" stroke-width="4"/>`,
-       )
-       .join(''),
-   )
-   .join('')}
- ${w.zones.map((t, k) => `<g data-act="sector" data-value="${k}" transform="translate(${t.x} ${t.y})"><circle r="36" fill="#06132b" stroke="${k === selected ? 'white' : color(t.owner)}" stroke-width="${k === selected ? 9 : 5}"/><text fill="white" text-anchor="middle" y="11" font-size="32">${k + 1}</text></g>`).join('')}</svg>`
+      j === i ? 'Tu territorio' : j === 1 - i ? esc(q.name) : j === 2 ? 'Custodia · IA' : 'Independiente'
     const adjacent = z.links.some((k) => w.zones[k].owner === i)
     const aid = v.support.find((x) => x.zone === selected && x.from !== i)
     const allied = !q.withdrawn && (v.o.kind === 'coop' || v.pacts.Alianza > v.round) && p.n === q.n
@@ -561,7 +548,6 @@
         Object.values(v.pacts).some((n) => n > v.round) ||
         (z.cap >= 0 && (v.o.kind !== 'duel' || v.o.goal === 'economic' || v.result)))
     return (
-      map +
       choice(
         'Sector',
         'sector',
@@ -572,14 +558,14 @@
             ' • ' +
             t.name +
             ' • ' +
-            (t.owner === i ? 'Propio' : t.owner === 1 - i ? 'Rival' : t.owner === 2 ? 'IA' : 'Neutral'),
+            (t.owner === i ? '◆' : t.owner === 1 - i ? q.sigil : t.d),
         ),
-        selected,
+        selected,true,
       ) +
       card(
         (z.cap >= 0 ? '♛ ' : '') + esc(z.name) + ' • ' + (z.vacated?'Imperio abandonado':owner(z.owner)),
         '<p>' +
-          (z.owner < 0 || z.owner === 2 ? 'Defensa de ' + fmt(z.d) + ' soldados. ' : '') +
+          (z.owner < 0 || z.owner === 2 ? 'Defensa de ' + fmt(z.d) + ' soldados. ' : z.owner===i?z.props.length+' de '+ImperiumPower.plots(z)+' terrenos ocupados. ':'') +
           'Rutas a ' +
           z.links.map((k) => esc(w.zones[k].name)).join(', ') +
           '.</p>' +
@@ -613,7 +599,8 @@
   }
   function forces(mine) {
     const { p, e } = v
-    const academyCard=v.o.power?card('🎖 Academia militar','<p>'+fmt(e.size)+' soldados por '+(v.o.clock==='turn'?'ronda':'5 minutos')+' con las redes activas. Sin pagos por curso.</p>'+(e.legacySoldiers?'<p>'+fmt(e.legacySoldiers)+' proceden de colonias anteriores.</p>':'')+btn(p.auto?'Pausar formación automática':'Activar formación automática','auto','',!mine)):null
+    const academyCard=v.o.power?'<article class="trainingCard">'+campaignTraining({text:(p.auto?'Formación automática: ':'Formación automática desactivada. ')+fmt(e.size)+' soldados por '+(v.o.clock==='turn'?'ronda':'5 minutos')+' con las redes activas. Sin pagos por curso.',extra:e.legacySoldiers?'<p>'+fmt(e.legacySoldiers)+' proceden de colonias anteriores.</p>':'',controls:btn(p.auto?'Desactivar formación automática':'Activar formación automática','auto','',!mine,'wide')})+'</article>':null
+
     const reserved=[...v.pending,...v.support].filter(x=>x.from===v.i).reduce((sum,x)=>sum+x.n,0)
     return (
       '<section id="mpForces" data-match="'+esc(match)+'" data-can-act="'+mine+'">'+
@@ -624,10 +611,7 @@
       '<div class="propertyButtons">'+btn('Retirar','recall')+btn('Asignar','work')+
       btn('Todos en armas','recallAll','',!mine||!p.work)+btn('Todos a trabajar','workAll','',!mine||!p.army)+'</div>'+
       '<p id="mpAmountHelp"></p></article>'+
-      '<article><h3>Reclutamiento</h3><p>'+fmt(e.unit)+' monedas por soldado.</p>'+
-      amount('Soldados','units',10,1,1000000)+
-      row(btn('100','setUnits',100),btn('500','setUnits',500),btn('Máx.','setUnits','max'))+
-      btn('Reclutar','recruit','',!mine,'primary wide')+'<p id="mpRecruitHelp"></p></article>'+
+      '<article>'+campaignRecruitment({unit:e.unit,labelFor:'mpUnits',input:'<input id="mpUnits" type="number" inputmode="numeric" name="units" min="1" max="1000000" value="10" required>',presets:btn('100','setUnits',100)+btn('500','setUnits',500)+btn('Máx.','setUnits','max'),action:btn('Reclutar','recruit','',!mine,'primary wide'),helpId:'mpRecruitHelp'})+'</article>'+
       '</section>'+
       card(
         'Defensa automática',
@@ -658,16 +642,15 @@
     const powered=v.o.power
     const description=b=>powered?P.describe(b,x=>rentIncome(x,r),v.p.n,5):'Renta por ciclo: '+fmt(rentIncome(b,r))
     const net=powered?P.grid(w.zones.flatMap(t=>t.props).filter(b=>(b.tenant??b.owner)===v.i),b=>rentIncome(b,r),v.p.auto,v.p.n,v.starterPower||0):null
-    const status=b=>!powered?'':b.paused?'Suspendida':net.offline.has(b)?'Sin energía':net.online.has(b)?'Operativa':'Inactiva'
-    const owned=z.props.map(b=>'<article class="owned"><div class="row"><h3>'+icon(b.kind)+props[b.kind][0]+' · Nivel '+b.level+'</h3>'+(powered?'<b>'+status(b)+'</b>':'')+'</div><p>'+description(b)+'</p>'+
-      (b.legacyPower?'<small>Autonomía de transición: '+b.legacyPower+' ⚡ solo para esta propiedad.</small>':'')+
-      (b.tenant!=null?'<p>Alquiler entre imperios hasta la ronda '+b.until+'</p>':
-        '<div class="propertyButtons">'+
-        (!powered||P.isLease(b.kind)?btn(b.rent?'Finalizar alquiler':'Alquilar','rent',b.id,!mine):'')+
-        (powered?btn(b.paused?'Reactivar':'Suspender','powerPause',b.id,!mine)+(!P.isGenerator(b.kind)?btn('Prioridad: '+['Alta','Normal','Baja'][b.priority??1],'powerPriority',b.id,!mine):''):'')+
-        btn('Vender · '+fmt(Math.floor(b.invested*.8)),'sell',b.id,!mine,'sale')+'</div>'+
-        (b.level<3?btn('Mejorar · '+fmt(upgradePrice(b,r))+' monedas <span>'+description({...b,level:b.level+1})+'</span>',powered?'upgradePreview':'upgrade',b.id,!mine,'upgrade'):'<p>Nivel máximo alcanzado</p>'))+'</article>').join('')
-    return choice('Colonia','sector',Object.fromEntries(w.zones.flatMap((t,k)=>t.owner===v.i?[[k,t.name+' · '+t.props.length+'/'+P.plots(t)]]:[])),selected)+
+    const status=b=>!powered?'':b.paused?'Suspendida':net.offline.has(b)?(b.rent?'Alquilada · sin energía':'Sin energía'):net.online.has(b)?(b.rent?'Alquilada · operativa':'Operativa'):b.kind===17?'Formación desactivada':'Disponible'
+    const owned=z.props.map(b=>campaignPropertyCard({b,description,status:status(b),controls:b.tenant!=null?'':
+      (!powered||P.isLease(b.kind)?btn(b.rent?'Finalizar alquiler':'Alquilar','rent',b.id,!mine):'')+
+      (powered?btn(b.paused?'Reactivar':'Suspender','powerPause',b.id,!mine)+(!P.isGenerator(b.kind)?btn('Prioridad: '+['Alta','Normal','Baja'][b.priority??1],'powerPriority',b.id,!mine):''):'')+
+      btn('Vender · '+fmt(Math.floor(b.invested*.8)),'sell',b.id,!mine,'sale'),
+      extra:b.tenant!=null?'<p>Alquiler entre imperios hasta la ronda '+b.until+'</p>':'',
+      locked:b.tenant!=null,
+      next:b.level<3&&b.tenant==null?btn('Mejorar · '+fmt(upgradePrice(b,r))+' monedas <span>'+description({...b,level:b.level+1})+'</span>',powered?'upgradePreview':'upgrade',b.id,!mine,'upgrade'):''})).join('')
+    return choice('Colonia','sector',Object.fromEntries(w.zones.flatMap((t,k)=>t.owner===v.i?[[k,t.name+' · '+t.props.length+'/'+P.plots(t)]]:[])),selected,true)+
       (z.owner!==v.i?'<p>Elegí un sector propio.</p>':
         '<small>'+esc(w.name)+' · '+esc(r.name)+' · Tarifas locales</small><h2>'+z.props.length+' de '+P.plots(z)+' terrenos</h2>'+
         (powered?'<p>Las viviendas y comercios se alquilan; las centrales, fábricas, bancos, centros de investigación y academias funcionan automáticamente. Mejorá hasta el nivel 3. Si vendés, recuperás el 80 % de lo invertido.</p>'+
@@ -786,35 +769,35 @@
   }
   function objectives(mine) {
     const labels = {
-      territories: 'Sectores',
-      leases: 'Alquileres de nivel 2 o 3',
-      top: 'De nivel 3',
-      rent: 'Ingresos locales',
-      cash: 'Reserva',
+      territories: 'Sectores en este mundo',
+      leases: 'Alquileres locales de nivel 2 o 3',
+      top: 'De ellos, al nivel máximo',
+      rent: 'Ingresos locales por '+(v.o.clock==='turn'?'ronda':'ciclo'),
+      cash: 'Monedas en reserva',
     }
     const { p, o, world: w } = v,
       r = rules(w)
     return card(
-      wins[o.goal],
+      'Condiciones de victoria',
+      (o.power?'<h3>Desarrollo energético</h3>'+meter(['Capacidad instalada local',v.e.supply,8+Math.floor((p.n-1)/5)*8])+meter(['Soldados formados por '+(o.clock==='turn'?'ronda':'5 minutos'),v.e.size,30*(1+Math.floor((p.n-1)/5))])+'<p>Metas orientativas, no requisitos de victoria.</p>':'')+
       (o.goal !== 'economic'
-        ? '<p>Controlá ' +
+        ? '<h3>Militar</h3><p>Controlá ' +
           (v.rival.withdrawn?'los 15 sectores':o.kind === 'race'
             ? 'los 14 sectores fuera de la capital rival'
             : o.kind === 'coop'
               ? 'los 15 sectores en conjunto'
               : 'los 15 sectores o eliminá al rival') +
-          '.</p>'
+          '.</p>'+meter(['Sectores controlados',w.zones.filter(z=>z.owner===v.i||(o.kind==='coop'&&!v.rival.withdrawn&&z.owner===1-v.i)).length,o.kind==='race'&&!v.rival.withdrawn?14:15])
         : '') +
         (o.goal !== 'military'
-          ? '<p>Sostené todas las metas durante ' +
+          ? '<h3>Económica</h3><p>Sostené todas las metas durante ' +
             (o.clock === 'turn' ? 'tres cierres de ronda' : '15 minutos') +
             '. Progreso ' +
             p.streak +
             '/3.</p>' +
             Object.entries(v.goals)
               .map(
-                ([k, [x, y]]) =>
-                  `<p>${labels[k]} • ${fmt(x)} / ${fmt(y)}<progress value="${x}" max="${y}"></progress></p>`,
+                ([k, [x, y]]) => meter([labels[k],x,y]),
               )
               .join('')
           : '') +
@@ -845,9 +828,8 @@
       v.pending
         .map((a) => {
           const own = a.from === v.i
-          return card(
-            (own ? 'Ofensiva' : '⚠ Defensa') + ' • ' + v.world.zones[a.zone].name,
-            '<p>' +
+          const title=(own?'Ofensiva':'⚠ Defensa')+' • '+esc(v.world.zones[a.zone].name)
+          const content='<p>' +
               (a.n==null?'Fuerza enemiga desconocida':a.n+' atacantes') +
               ' • ' +
               (a.due ? 'Vence el ' + date(a.due) : 'Durante el turno del defensor') +
@@ -861,8 +843,8 @@
                       amount('Defensores totales • 0 para evacuar', 'n', v.p.army, 0),
                     'Resolver defensa',
                     !mine,
-                  ) + btn('Negociar tregua o rendición', 'page', 3)),
-          )
+                  ) + btn('Negociar tregua o rendición', 'page', 3))
+          return own?card(title,content):campaignDefense('<h3>'+title+'</h3>'+content)
         })
         .join('')
     )
@@ -878,8 +860,9 @@
     const end = v.state === 'finished'
     const identity = (x) =>
       `<span><b style="background:${x.color}">${x.sigil}</b> ${esc(x.name)}${o.kind !== 'duel' ? ' • ' + x.n + '/40' : ''}</span>`
+    const outcomeCard=(title,body)=>end?campaignResult({won:r.winner===v.i||r.winner===2,title,body,header:'<small>'+esc(w.name)+' · '+esc(rules(w).name)+'</small>'}):card(title,body)
     const conclusion = r
-      ? card(
+      ? outcomeCard(
           r.winner === -1
             ? (v.abandoned?'Expedición interrumpida':'Empate')
             : r.winner === 2
@@ -910,17 +893,18 @@
       : ''
     return `<small>${wins[o.goal]} • ${clocks[o.clock]} • ${o.fog===true?'Con niebla • ':o.fog===false?'Sin niebla • ':''}${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}</small>
  <div class="mpNames">${identity(p)}${identity(q)}</div>
- <section class="mpResourceBar" aria-label="Tus recursos"><div class="mpStats">${stat('Monedas', fmt(p.money)) + stat('En armas', fmt(p.army)) + stat('Trabajando', fmt(p.work)) + stat(turns?'Por ronda':'Por 5 min', '+' + fmt(v.e.rate))}</div><div id="mpStatus" role="status"></div></section>
- ${o.power?'<section class="powerStatus"><b>⚡ '+v.e.supply+' disponibles · '+v.e.used+' / '+v.e.requested+' requeridas</b><span>Balance '+(v.e.balance>=0?'+':'')+v.e.balance+' · '+v.e.size+' soldados por ciclo'+(v.e.inactive?' · ⚠ '+v.e.inactive+' instalaciones sin energía':'')+'</span></section>':'<p>Economía clásica · partida anterior a la actualización.</p>'+(!end?btn(v.powerVotes?.[v.i]?'Retirar consentimiento de actualización':'Actualizar economía','powerMigrate')+(v.powerVotes?.[1-v.i]?'<p>Tu compañero ya aceptó.</p>':''):'')}
- <p>${esc(w.name)} • ${rules(w).name} • Ronda ${v.round} ${!turns ? '• Ciclos de 5 min' : ''}${v.end ? ' • Fin ' + date(v.end) : ''}</p>
+ <section class="mpResourceBar" aria-label="Tus recursos">${campaignResources({money:p.money,army:p.army,workers:p.work,income:'+'+fmt(v.e.rate),incomeLabel:turns?'Por ronda':'Por 5 min',territories:w.zones.filter(z=>z.owner===v.i).length,mp:true})}<div id="mpStatus" role="status"></div></section>
+ ${o.power?powerStatus(v.e,turns?'ronda':'5 min',v.e.size):'<p>Economía clásica · partida anterior a la actualización.</p>'+(!end?btn(v.powerVotes?.[v.i]?'Retirar consentimiento de actualización':'Actualizar economía','powerMigrate')+(v.powerVotes?.[1-v.i]?'<p>Tu compañero ya aceptó.</p>':''):'')}
+ ${panel!==0&&!end?'<p>'+esc(w.name)+' • '+esc(rules(w).name)+' • Ronda '+v.round+'</p>':''}
+ ${!turns||v.end?'<p>'+(!turns?'Ciclos de 5 min':'')+(v.end?' · Fin '+date(v.end):'')+'</p>':''}
  ${turns && !end ? `<div class="turnCard" role="status"><b>${mine ? 'Tu turno · ' + esc(p.name) : 'Turno de ' + esc(q.name)}</b><br>${v.turnEnd ? 'Vence el ' + date(v.turnEnd) : 'Sin límite por turno'}${mine && v.used ? ' · Acción militar utilizada' : ''}</div>` : ''}
  ${q.withdrawn?'<p>El otro jugador abandonó. Podés seguir jugando sin esperarlo.</p>':q.army != null ? '<p>Inteligencia • ' + fmt(q.army) + ' soldados, ' + fmt(q.work) + ' trabajadores y ' + fmt(q.money) + ' monedas.</p>' : ''}
  ${conclusion}${report}${defenses(mine)}
  ${
    end
-     ? timeline()
-     : row(...pages.map((t, k) => btn(t, 'page', k, false, k === panel ? 'mpAccent' : ''))) +
-       [mapPanel, forces, estatePanel, diplomacy, objectives, timeline][panel](mine) +
+     ? mapView()+timeline()
+     : (panel===0?mapView():'')+navigation()+
+       '<section class="box campaignPanel">'+[mapPanel, forces, estatePanel, diplomacy, objectives, timeline][panel](mine)+'</section>' +
        (turns
          ? btn(
              'Terminar turno',
@@ -952,6 +936,7 @@
   }
   function drawMP() {
     if (root.hidden) return
+    const oldMap=query('.campaignMap'),oldMapScroll=oldMap?.scrollLeft||0
     const previous=query('#mpForces')
     const draft=previous?.dataset.match===match&&panel===1?Object.fromEntries(['units','mobilize'].map(name=>[name,previous.querySelector('[name="'+name+'"]').value])):null
     const activeBoard=user&&allowed&&screen==='match'&&v?.world&&!v.p.withdrawn
@@ -969,6 +954,9 @@
  <h2>⚔ ${v ? kinds[v.o.kind] : 'Duelo de imperios'}</h2>${activeBoard?'':'<div id="mpStatus" role="status"></div>'}${content}`
     if(draft&&query('#mpForces'))for(const [name,value] of Object.entries(draft))query('[name="'+name+'"]').value=value
     updateMPForces()
+    const newMap=query('.campaignMap')
+    if(newMap&&oldMap?.dataset.selected===newMap.dataset.selected&&oldMap?.dataset.zoom===newMap.dataset.zoom)newMap.scrollLeft=oldMapScroll
+    else if(v?.world)campaignMapScroll(newMap,oldMapScroll,v.world.zones[selected])
     message(status)
   }
   function updateMPForces(){
@@ -1129,6 +1117,9 @@
             )
           drawMP()
           return window.scrollTo(0,0)
+        case 'zoomMap':
+          mapZoom=!mapZoom
+          return drawMP()
         case 'sector':
           selected = +value
           return drawMP()

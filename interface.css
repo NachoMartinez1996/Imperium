@@ -268,3 +268,27 @@ dialog .reader{display:block;width:100%;margin-top:8px;color:var(--a)}
 /* Balance energético, compatible con el tema y pantallas angostas. */
 .powerStatus{display:grid;gap:4px;padding:10px 12px;margin:8px 0;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
 .powerStatus b{font-size:14px}.powerStatus span{font-size:13px;color:inherit}
+
+/* Paneles de campaña compartidos, también en partidas privadas. */
+.campaignStats,#duel .campaignStats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}
+.campaignStats div,#duel .campaignStats div{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(140deg,var(--glow),var(--panel) 80%)}
+.campaignStats small,#duel .campaignStats small{display:block;color:var(--sub);font-size:11px;letter-spacing:.3px;margin:0 0 4px}
+.campaignStats b,#duel .campaignStats b{display:block;color:var(--a);font:600 clamp(15px,2.6vw,22px) monospace;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.campaignStats [data-resource="money"],#duel .campaignStats [data-resource="money"]{color:var(--gold)}
+.campaignNav button{min-height:44px}
+.campaignActions button.on{border-color:var(--a);background:var(--glow)}
+.mapLegend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px}
+.mapKey{letter-spacing:.3px;text-transform:none}
+.mapKey b{font-size:15px;text-shadow:0 0 1px #000}
+.campaignMap svg{display:block;width:100%;height:auto}
+.campaignMap [data-i],.campaignMap [data-act]{cursor:pointer}
+@media(max-width:700px){
+ .campaignStats,#duel .campaignStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .campaignStats div,#duel .campaignStats div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px;padding:6px 8px}
+ .campaignStats div:last-child,#duel .campaignStats div:last-child{grid-column:1/-1}
+ .campaignStats small,#duel .campaignStats small{margin:0}
+ .campaignNav button span{display:block;margin-bottom:3px}
+ .campaignActions button{font-size:12px;min-height:44px}
+}
+.campaignNav{align-items:stretch}
+.campaignNav>button{min-width:0}

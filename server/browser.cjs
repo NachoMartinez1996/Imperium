@@ -104,10 +104,22 @@ async function run() {
     assert.equal(stored.players[1].color, '#b874ec')
     for (const p of pages) {
       await p.waitForSelector('.mpMap')
+      assert.equal(await p.locator('.campaignNav button').count(),3)
+      assert.equal(await p.locator('.campaignActions button').count(),4)
+      assert.equal(await p.locator('.campaignStats [data-resource]').count(),5)
+      assert.match(await p.locator('.campaignStats').innerText(),/Dominio[\s\S]*1\/15/i)
+      assert.equal(await p.locator('.campaignMap svg g[data-act=sector] text').count(),15)
+      const normal=await p.locator('.campaignMap svg').boundingBox()
+      await p.click('[data-act=zoomMap]')
+      assert.ok((await p.locator('.campaignMap svg').boundingBox()).width>normal.width)
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await p.click('[data-act=zoomMap]')
       if (process.env.MP_SCREEN)
         await p.screenshot({ path: process.env.MP_SCREEN + pages.indexOf(p) + '.png', fullPage: true })
       for (let n = 0; n < 6; n++) {
         await p.click('[data-act="page"][data-value="' + n + '"]')
+        if(n===4)assert.ok(await p.locator('#duel .objective progress').count()>=5)
+        if(n===5)assert.ok(await p.locator('#duel dl').count()>=2)
         assert.ok(
           await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           'Desborde en panel ' + n,

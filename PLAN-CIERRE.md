@@ -1,3 +1,12 @@
+# Imperium 3.4.0 · Paneles de campaña compartidos
+
+- Un único renderizador de mapa, navegación principal, resumen de recursos, tarjetas de propiedades, reclutamiento, academia, presentación de resultados y alertas defensivas. El mapa multijugador utiliza las mismas guarniciones visibles y el zoom de individual; los emblemas identifican a los jugadores y no se revelan tropas rivales por el mapa. La selección y el desplazamiento se conservan ante actualizaciones del encuentro.
+- Objetivos multijugador con los medidores de la campaña individual y metas energéticas orientativas, sin cambiar las condiciones de victoria. Estadísticas con listas de valores agrupadas; se conservan el archivo de notificaciones, las propuestas diplomáticas, el acceso a logros y las acciones exclusivas de cada modalidad. Ambos resúmenes muestran monedas, efectivos en armas, trabajadores, ritmo de ingresos y dominio; en duelo el resumen acompaña el desplazamiento.
+- No se modifican reglas, motor, guardados ni Firebase. Los flujos de ataque, negociación, defensa, viajes y acuerdos conservan sus diferencias de funcionamiento; individual mantiene bitácora y colonias históricas, multijugador sus turnos, diplomacia y confirmaciones transaccionales.
+- Validación: 32 pruebas de motor, Chromium en las 12 campañas individuales y recorrido de 40 mundos, actualización PWA y offline, dos móviles simulados (320/390 px, los seis paneles, zoom, filtrado de propiedades, reclutamiento, ampliación, ventas, abandono y sincronización mediante Firestore emulado). Pendiente: dispositivos físicos y unificación más profunda de diálogos y presupuestos sin alterar las mecánicas.
+
+---
+
 # Imperium 3.3.0 · Imperios sin líder
 
 - Al abandonar un duelo en curso, el jugador puede vaciar sus territorios (sin propiedades, ampliaciones ni defensas) o conservarlos como regiones independientes con su infraestructura y configuración. Se devuelven primero las expediciones y refuerzos pendientes; soldados y trabajadores forman una sola guarnición en la capital original del mundo actual o la primera base disponible. Las demás regiones quedan sin guarnición. Las propiedades no acumulan ingresos para una cuenta neutral y vuelven a producir para quien las conquiste, según la red energética. Se cierran propuestas, pactos, préstamos y alquileres entre los jugadores; no se transfieren saldos personales.

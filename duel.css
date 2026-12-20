@@ -84,17 +84,8 @@
   min-width: 0;
   margin: 0;
 }
-#duel .mpStats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
-  gap: 6px;
-}
-.mpStats div {
-  padding: 11px 9px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
+
+
 #duel small {
   display: block;
   letter-spacing: 0.7px;
@@ -102,10 +93,7 @@
   color: var(--sub);
   margin-bottom: 5px;
 }
-#duel .mpStats b {
-  color: var(--gold);
-  font-size: 18px;
-}
+
 #duel .mpNames {
   display: flex;
   flex-wrap: wrap;
@@ -161,15 +149,9 @@
 .multiplayer .connection:after {
   content: 'Firebase · Duelos en línea';
 }
-#duel .mpStats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-#duel .mpStats div {
-  background: linear-gradient(140deg, var(--glow), var(--panel) 80%);
-}
-#duel .mpStats b {
-  font-variant-numeric: tabular-nums;
-}
+
+
+
 #duel .mpNames span {
   display: flex;
   align-items: center;
@@ -184,20 +166,9 @@
   border: 1px solid var(--line);
 }
 @media (max-width: 560px) {
-  #duel .mpStats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #duel .mpStats div {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
-  }
-  #duel .mpStats small {
-    margin-bottom: 0;
-    letter-spacing: 0;
-  }
+
+
+
   #duel .mpRow > * {
     flex-basis: 90px;
     padding: 8px 5px;
@@ -249,3 +220,29 @@
 #gameDialog .withdrawOptions { border: 1px solid var(--line, #52637b); border-radius: 12px; padding: 10px; margin: 12px 0; min-width: 0; text-align: left; }
 #gameDialog .withdrawOptions label { display: flex; align-items: flex-start; gap: 9px; padding: 10px 4px; line-height: 1.45; cursor: pointer; }
 #gameDialog .withdrawOptions input[type="radio"] { flex: 0 0 auto; width: 20px; height: 20px; margin: 2px 0 0; padding: 0; }
+
+/* La superficie del tablero y sus paneles es la misma de la campaña individual. */
+#duel{width:min(100% - 28px,980px)}
+#duel .mpResourceBar .campaignStats{margin:0}
+#duel .campaignNav>button.on{background:var(--glow);color:var(--a);border-color:var(--a)}
+#duel .campaignActions>button{background:transparent;color:var(--a);border-color:transparent;font-size:13px}
+#duel .campaignActions>button.on{border-color:var(--a);background:var(--glow)}
+#duel .campaignPanel{min-width:0}
+#duel .campaignPanel label.row{display:flex;align-items:center;gap:8px}
+#duel .campaignPanel label.row select{width:auto;max-width:72%;margin:0}
+#duel .campaignPanel .objective b{color:var(--a)}
+#duel .campaignPanel .objective .row{flex-wrap:wrap;gap:4px}
+#duel .campaignMap .mpMap{border:0;border-radius:0;background:transparent}
+#duel .mapHeader small{margin:0}
+#duel .mapLegend small{margin:0;letter-spacing:.3px}
+#duel .mapHeader .lock{white-space:normal}
+@media(max-width:360px){
+ #duel .campaignActions>button{font-size:11px;padding-inline:2px}
+ #duel .mapHeader .lock{font-size:11px;padding-inline:5px}
+}
+#duel .recruitRow input{width:0;flex:1;min-width:45px;margin:0}
+#duel .recruitRow button{flex:0 0 auto;padding-inline:8px}
+#duel .threat form{background:transparent;border:0;padding:0}
+@media(max-width:700px){
+ #duel .campaignNav>button{font-size:13px;padding-inline:3px}
+}

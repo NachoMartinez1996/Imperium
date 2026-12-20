@@ -303,11 +303,9 @@ p=p.flatMap((a,i)=>{let c=p[(i+1)%p.length],u=f(a),v=f(c),out=u<=0?[a]:[]
 if((u<=0)!=(v<=0))out.push(a.map((n,k)=>n+(c[k]-n)*u/(u-v)));return out})}
 return p.map(a=>a.join(',')).join(' ')}
 function map(){
-let color=['#899dc4','#61ffda','#ff798f'],zz=s.zones
-return `<div class="row mapHeader"><div><small>${planet(s)}${s.mode===3?' · '+stage(s)+'/'+limit(s):''}</small><small>${s.worldMoves} ${s.worldMoves===1?'turno':'turnos'}</small></div><b class="lock" aria-label="Dificultad actual">${rules().name}</b>
-<button onclick="zoom=!zoom;draw()">${zoom?'Reducir':'Ampliar'}</button></div><div class="map"><svg viewBox="0 0 1080 486" style="${zoom?'min-width:940px':''}"><defs><clipPath id="earth"><path d="${geography(s)?'':land}"/></clipPath></defs><g ${geography(s)?'':'clip-path="url(#earth)"'}>${zz.map((z,i)=>`<polygon data-i="${i}" points="${cell(z)}" fill="${color[z.owner]}" fill-opacity="${i===sel?.78:.38}" stroke="#142342" stroke-width="3"/>`).join('')}</g>
-${zz.map((a,i)=>a.links.filter(j=>j>i).map(j=>`<path pointer-events="none" d="M${a.x} ${a.y}L${zz[j].x} ${zz[j].y}" stroke="#d4e6ff99" stroke-width="3" stroke-dasharray="7 6"/>`).join('')).join('')}
-${zz.map((z,i)=>`<g data-i="${i}" transform="translate(${z.x} ${z.y})"><circle r="39" fill="transparent"/><circle r="30" fill="#071326" stroke="${i===sel?'white':color[z.owner]}" stroke-width="${i===sel?7:4}"/><text text-anchor="middle" y="9" font-size="${z.owner===1?26:Math.min(26,Math.floor(81/String(z.d).length))}" font-weight="bold" fill="${color[z.owner]}">${z.owner===1?'◆':z.d}</text></g>`).join('')}</svg></div><div class="row"><small>◆ Vos</small><small class="muted">○ Neutral</small><small class="red">○ IA</small></div>`}
+  const colors=['#899dc4','#61ffda','#ff798f']
+  return campaignMap({zones:s.zones,selected:sel,earth:!geography(s),zoom,color:z=>colors[z.owner],marker:z=>z.owner===1?'◆':z.d,selectAttr:i=>'data-i="'+i+'"',zoomAttr:'onclick="zoom=!zoom;draw()"',title:planet(s)+(s.mode===3?' · '+stage(s)+'/'+limit(s):''),detail:s.worldMoves+(s.worldMoves===1?' turno':' turnos'),difficulty:rules().name,legend:[['◆','Vos',colors[1]],['○','Neutral',colors[0]],['○','IA',colors[2]]]})
+}
 function fmt(n){return Math.floor(n).toLocaleString('es-AR')}
 function openTab(i){
   $('#notice').textContent=''
@@ -328,11 +326,8 @@ function resultPanel(){
   const details=s.moves+(s.moves===1?' turno':' turnos')+' · '+revenue().sectors+' sectores · '+soldiers(s.total)
   const text=won?(s.outcome==='economic'?'Alcanzaste las metas de ingresos y reservas de '+planet(s)+'.':'Conquistaste los 15 sectores de '+planet(s)+'.'+(s.dual?' Ya habías ganado por la vía económica.':'')):'Perdiste tu último territorio en '+planet(s)+'.'
   const caption=won&&s.mode===3&&!next?'¡Odisea completada!':'¡'+ending(s)+'!'
-  return '<section role="status" class="result '+(won?'win':'loss')+'"><div class="row"><small>'+stageText(s)+' · '+difficulty(s)+'</small><b>'+held(s)+'/15</b></div>'+
-    (won?'<div class="victoryStar" aria-hidden="true">✦</div>':'')+'<h1>'+caption+'</h1><p>'+text+
-    (won&&!next&&s.mode===3?' Ganaste los 40 mundos.</p><p>'+epilogue:'')+'</p><div class="summary">'+details+'</div>'+
-    (won?'<button id="keepPlaying" class="wide '+(next?'':'primary')+'" onclick="keepPlaying()">Seguir jugando en '+planet(s)+'</button>':'')+
-    launchPanel()+'</section>'+
+  return campaignResult({won,title:caption,header:'<div class="row"><small>'+stageText(s)+' · '+difficulty(s)+'</small><b>'+held(s)+'/15</b></div>',body:'<p>'+text+(won&&!next&&s.mode===3?' Ganaste los 40 mundos.</p><p>'+epilogue:'')+'</p><div class="summary">'+details+'</div>'+
+    (won?'<button id="keepPlaying" class="wide '+(next?'':'primary')+'" onclick="keepPlaying()">Seguir jugando en '+planet(s)+'</button>':'')+launchPanel()})+
     '<div class="missionBar"><button onclick="showStory()">Bitácora</button><button onclick="report()">Estadísticas</button><button onclick="showAwards()">Logros</button></div>'+
     '<div class="finalMap">'+map()+'</div><section class="box report"><small>Últimos informes</small>'+s.log.map(line=>'<article>'+line+'</article>').join('')+
     '<button class="primary" onclick="home()">Volver a mis campañas</button></section>'
@@ -344,10 +339,10 @@ function fitStats(){
 }
 function draw(){
 let z=s.zones[sel],a=army(),old=$('.map')?.scrollLeft||0
-main.innerHTML=`<div class="stats">${[['Monedas',fmt(s.money)],['Por min',produces(s)?'+'+fmt(rate()):'—'],['En armas',fmt(a)],['Dominio',count(1)+'/15']].map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('')}</div>${powerStatus(powerTotals())}${activityView()}${s.end?resultPanel():`
+main.innerHTML=`${campaignResources({money:s.money,army:a,workers:s.workers,income:produces(s)?'+'+fmt(rate()):'—',incomeLabel:'Por min',territories:count(1)})}${powerStatus(powerTotals())}${activityView()}${s.end?resultPanel():`
 ${victoryBar()}
 ${tab===0?map():''}
-<nav>${['Mapa','Ejército','Propiedades'].map((n,i)=>`<button class="${tab===i?'on':''}" onclick="openTab(${i})"><span aria-hidden="true">${["🌐","⚔️","🏙️"][i]}</span> ${n}</button>`).join('')}</nav>
+${campaignNav(['Mapa','Ejército','Propiedades'].map((label,i)=>({label,icon:['🌐','⚔️','🏙️'][i],attr:'onclick="openTab('+i+')"',active:tab===i})))}
 ${missionBar()}
 ${s.invasion?threat():''}
 <section class="box" id="panel">${tab===0?`<div class="row"><small>${['Independiente','Tu territorio','Custodia · IA'][z.owner]}</small><select aria-label="Sector" onchange="sel=+this.value;draw()">${s.zones.map((q,i)=>`<option value="${i}" ${i===sel?'selected':''}>${q.name} · ${q.owner===1?'◆':q.d}</option>`).join('')}</select></div>
@@ -359,7 +354,7 @@ fitStats()
 if(s.end)radio.setGame?.(false)
 updateFunding()
 if($('#units')){updatePrice();checkAmount()}
-if($('.map')){let m=$('.map');m.scrollLeft=old;let x=s.zones[sel].x*m.firstChild.getBoundingClientRect().width/1080;if(x<old+20||x>old+m.clientWidth-20)m.scrollLeft=x-m.clientWidth/2}
+campaignMapScroll($('.map'),old,s.zones[sel])
 }
 main.addEventListener('click',e=>{let t=e.target.closest('[data-i]');if(t){sel=+t.dataset.i;draw()}})
 let estateIndex=-1,estateSector=0
@@ -368,8 +363,8 @@ function estateZone(){return estateWorld().zones[estateIndex===-1?sel:estateSect
 function chooseEstate(index){
   estateIndex=index;estateSector=0;draw()
 }
-function powerStatus(n){
-  return '<section class="powerStatus" aria-label="Balance energético"><b>⚡ '+fmt(n.supply)+' disponibles · '+fmt(n.used)+' / '+fmt(n.requested)+' requeridas</b><span>Balance '+(n.balance>=0?'+':'')+fmt(n.balance)+' · '+fmt(n.soldiers)+' soldados/min'+(n.inactive?' · ⚠ '+n.inactive+' instalaciones sin energía':'')+'</span></section>'
+function powerStatus(n,cycle='min',formed=n.soldiers){
+  return '<section class="powerStatus" aria-label="Balance energético"><b>⚡ '+fmt(n.supply)+' disponibles · '+fmt(n.used)+' / '+fmt(n.requested)+' requeridas</b><span>Balance '+(n.balance>=0?'+':'')+fmt(n.balance)+' · '+fmt(formed)+' soldados/'+cycle+(n.inactive?' · ⚠ '+n.inactive+' instalaciones sin energía':'')+'</span></section>'
 }
 function propertyDescription(p,w=estateWorld()){
   return ImperiumPower.describe(p,b=>rentIncome(b,rules(w)),stage(w))
@@ -377,13 +372,13 @@ function propertyDescription(p,w=estateWorld()){
 function propertyRow(p,i){
   const w=estateWorld(),r=rules(w),net=powerGrid(w),P=ImperiumPower
   const state=p.paused?'Suspendida':net.offline.has(p)?(p.rent?'Alquilada · sin energía':'Sin energía'):net.online.has(p)?(p.rent?'Alquilada · operativa':'Operativa'):p.kind===academy?'Formación desactivada':'Disponible'
-  return '<article class="owned"><div class="row"><h3>'+icon(p.kind)+props[p.kind][0]+' · Nivel '+p.level+'</h3><b>'+state+'</b></div><p>'+propertyDescription(p,w)+'</p>'+
-    (p.legacyPower?'<small>Autonomía de transición: '+p.legacyPower+' ⚡ solo para esta propiedad.</small>':'')+
-    '<div class="propertyButtons">'+(P.isLease(p.kind)?'<button onclick="rent('+i+')">'+(p.rent?'Finalizar alquiler':'Alquilar')+'</button>':'')+
+  return campaignPropertyCard({b:p,description:b=>propertyDescription(b,w),status:state,controls:
+    (P.isLease(p.kind)?'<button onclick="rent('+i+')">'+(p.rent?'Finalizar alquiler':'Alquilar')+'</button>':'')+
     '<button onclick="powerControl('+i+',false)">'+(p.paused?'Reactivar':'Suspender')+'</button>'+
     (!P.isGenerator(p.kind)?'<button onclick="powerControl('+i+',true)">Prioridad: '+(['Alta','Normal','Baja'][p.priority??1])+'</button>':'')+
-    '<button class="sale" onclick="offerSale('+i+')">Vender · '+fmt(resale(p))+'</button></div>'+
-    (p.level<3?'<button class="upgrade" onclick="confirmProperty('+i+',true)">Mejorar · '+fmt(upgradePrice(p,r))+' monedas <span>'+propertyDescription({...p,level:p.level+1},w)+'</span></button><button class="wide maxOne" onclick="preview('+i+')">Mejorar al máximo posible</button>':'<p>Nivel máximo alcanzado</p>')+'</article>'
+    '<button class="sale" onclick="offerSale('+i+')">Vender · '+fmt(resale(p))+'</button>',
+    next:p.level<3?'<button class="upgrade" onclick="confirmProperty('+i+',true)">Mejorar · '+fmt(upgradePrice(p,r))+' monedas <span>'+propertyDescription({...p,level:p.level+1},w)+'</span></button><button class="wide maxOne" onclick="preview('+i+')">Mejorar al máximo posible</button>':''})
+
 }
 function powerControl(i,priority){
   const z=estateZone(),p=z.props[i]
@@ -551,11 +546,8 @@ function work(n){
 }
 
 function recruitment(){
-  return '<h3>Reclutamiento</h3><p>'+rules().unit+' monedas por soldado</p>'+
-    '<div class="recruitRow"><label for="units">Soldados</label><input id="units" type="number" inputmode="numeric" min="1" step="1" value="10" oninput="updatePrice()">'+
-    '<button onclick="setUnits(100)">100</button><button onclick="setUnits(500)">500</button><button onclick="setUnits(Math.floor(s.money/rules().unit))">Máx.</button></div>'+
-    '<button id="recruitButton" class="primary" onclick="recruitFromInput()">Reclutar</button>'+
-    '<p id="mobilization" aria-live="polite"></p>'
+  return campaignRecruitment({unit:rules().unit,labelFor:'units',input:'<input id="units" type="number" inputmode="numeric" min="1" step="1" value="10" oninput="updatePrice()">',presets:'<button onclick="setUnits(100)">100</button><button onclick="setUnits(500)">500</button><button onclick="setUnits(Math.floor(s.money/rules().unit))">Máx.</button>',action:'<button id="recruitButton" class="primary" onclick="recruitFromInput()">Reclutar</button>',helpId:'mobilization'})
+
 }
 function recruitFromInput(){
   recruit(Number($('#units').value))
@@ -839,10 +831,10 @@ function threat(){
   const prediction=result.attackers
     ?'Perderías la zona'+(s.zones[to].props.length?' y sus propiedades':'')+'. Necesitás '+soldiers(result.attackers)+' más para empatar.'
     :result.defending?'Conservarías la zona y '+soldiers(result.defending)+' en armas.':'Empatarías y conservarías la zona sin tropas en armas.'
-  return '<section class="threat"><small>Ataque de la IA desde '+s.zones[from].name+'</small>'+
+  return campaignDefense('<small>Ataque de la IA desde '+s.zones[from].name+'</small>'+
     '<h3>Defendé '+s.zones[to].name+'</h3><b>'+fmt(army())+' contra '+fmt(force)+'</b>'+
     '<p>'+prediction+' Podés reclutar o retirar trabajadores antes de defender.</p>'+
-    '<button onclick="defend()">Resolver defensa</button></section>'
+    '<button onclick="defend()">Resolver defensa</button>')
 }
 function defend(){
   if(!s.invasion||s.end||!playing)return
@@ -879,7 +871,7 @@ setInterval(()=>{
  settle()
  if(graduated!==s.graduated||course!==s.course){refreshProposal();save();if(!dialog.open&&!transmission.open&&tab===0){draw();return} if($('#training')){$('#training').innerHTML=trainingInfo();const roster=$('.forces b');if(roster)roster.textContent=fmt(army());if($('#panel h2'))$('#panel h2').textContent=soldiers(s.total);if($('#amount'))checkAmount()}}
  if($('#training')&&s.course&&!$('#training button'))$('#training').innerHTML=trainingInfo()
- const values=document.querySelectorAll('.stats b');if(values.length>=4){values[0].textContent=fmt(s.money);values[1].textContent='+'+fmt(rate());values[2].textContent=fmt(army())}
+ const values={money:fmt(s.money),income:'+'+fmt(rate()),army:fmt(army()),workers:fmt(s.workers)};for(const [key,value] of Object.entries(values)){const el=main.querySelector('[data-resource='+key+']');if(el)el.textContent=value}
  fitStats()
  if(!awards.finance&&s.money>=50000)unlock(s)
  if($('#objectives'))$('#objectives').textContent='Objetivos'+(eligible()?' ✓':'')

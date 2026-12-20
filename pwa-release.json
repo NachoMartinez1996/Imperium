@@ -1,1 +1,1 @@
-{"version":"3.3.0","notes":"Abandono multijugador con territorios vacíos o guarnición sin líder. El otro jugador puede seguir conquistando y continuar la Odisea por su cuenta."}
+{"version":"3.4.0","notes":"Mapa, navegación, recursos, objetivos, estadísticas y tarjetas comunes a las campañas individuales y multijugador. Conserva los ritmos, defensas, diplomacia y guardados."}

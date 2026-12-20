@@ -8,6 +8,8 @@ Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" par
 
 ## Campañas individuales
 
+**Novedad de 3.4.0.** Las campañas individuales y multijugador comparten mapa ampliable, navegación, recursos, tarjetas de propiedades, academia, reclutamiento, objetivos y estadísticas. Se conservan los controles propios de cada modalidad.
+
 **Novedad de 3.3.0.** Al abandonar un duelo, elegí entre vaciar tus territorios o conservar su infraestructura y dejar una guarnición en la capital. El otro jugador puede continuar conquistando, o completar la Odisea por su cuenta.
 
 **Novedad de 3.2.0.** Abandoná cualquier campaña o duelo mediante confirmación. Las campañas individuales conservan su último guardado sin producir; los duelos competitivos conceden la victoria al rival, las expediciones cooperativas se cierran sin ganador y las invitaciones pendientes se pueden cancelar.
