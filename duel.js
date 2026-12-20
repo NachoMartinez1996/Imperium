@@ -667,17 +667,24 @@
         (powered?btn(b.paused?'Reactivar':'Suspender','powerPause',b.id,!mine)+(!P.isGenerator(b.kind)?btn('Prioridad: '+['Alta','Normal','Baja'][b.priority??1],'powerPriority',b.id,!mine):''):'')+
         btn('Vender · '+fmt(Math.floor(b.invested*.8)),'sell',b.id,!mine,'sale')+'</div>'+
         (b.level<3?btn('Mejorar · '+fmt(upgradePrice(b,r))+' monedas <span>'+description({...b,level:b.level+1})+'</span>',powered?'upgradePreview':'upgrade',b.id,!mine,'upgrade'):'<p>Nivel máximo alcanzado</p>'))+'</article>').join('')
-    return choice('Colonia','sector',Object.fromEntries(w.zones.flatMap((t,k)=>t.owner===v.i?[[k,t.name+' · '+t.props.length+'/3']]:[])),selected)+
+    return choice('Colonia','sector',Object.fromEntries(w.zones.flatMap((t,k)=>t.owner===v.i?[[k,t.name+' · '+t.props.length+'/'+P.plots(t)]]:[])),selected)+
       (z.owner!==v.i?'<p>Elegí un sector propio.</p>':
-        '<small>'+esc(w.name)+' · '+esc(r.name)+' · Tarifas locales</small><h2>'+z.props.length+' de 3 terrenos</h2>'+
+        '<small>'+esc(w.name)+' · '+esc(r.name)+' · Tarifas locales</small><h2>'+z.props.length+' de '+P.plots(z)+' terrenos</h2>'+
         (powered?'<p>Las viviendas y comercios se alquilan; las centrales, fábricas, bancos, centros de investigación y academias funcionan automáticamente. Mejorá hasta el nivel 3. Si vendés, recuperás el 80 % de lo invertido.</p>'+
           '<div class="bulk">'+btn('Presupuesto de mejoras masivas','bulkPreview','',!mine)+'</div>':'<p>Economía clásica: las propiedades generan alquileres y se pueden mejorar hasta el nivel 3.</p>')+
-        owned+
-        (z.props.length<3?'<h3>Nueva construcción</h3>'+propertyCatalog({r,chosen:estateCategory,description,limit:powered?props.length:18,
+        plotExpansionPanel(z,r,v.p.money,mine,true,(label,off)=>btn(label,'expandPreview','',off,'wide'))+owned+
+        (z.props.length<P.plots(z)?'<h3>Nueva construcción</h3>'+propertyCatalog({r,chosen:estateCategory,description,limit:powered?props.length:18,
         selector:'id="mpCategory" name="estateCategory"',
         button:(i,price)=>btn('Construir · '+fmt(price)+' monedas','buildCatalog',i,!mine||price>v.p.money,'wide')}):''))
   }
 
+  function expansionQuote(){
+    const z=v.world.zones[selected],P=ImperiumPower,capacity=P.plots(z),price=P.plotPrice(z,propertyCost(1,rules(v.world)))
+    const rev=v.rev,zone=selected,id=match
+    if(z.owner!==v.i||capacity>=P.MAX_PLOTS)return
+    modal('<small>Ampliación · '+esc(z.name)+'</small><h2>Comprar un terreno adicional</h2>'+pairs([['Terrenos actuales',capacity],['Después de ampliar',capacity+1],['Costo',price],['Saldo restante',v.p.money-price]])+'<p>La ampliación no incluye el edificio y queda vinculada al territorio.</p><button class="primary" id="confirmMPExpansion" '+(price>v.p.money?'disabled':'')+'>Confirmar · '+fmt(price)+' monedas</button>')
+    $('#confirmMPExpansion').onclick=()=>{dialog.close();if(match!==id||v.rev!==rev||selected!==zone)return message('La partida cambió. Revisá el presupuesto.');send({type:'expand',zone})}
+  }
   function propertyQuote(type,id){
     const w=v.world,r=rules(w),P=ImperiumPower,original=w.zones.flatMap(z=>z.props).filter(b=>(b.tenant??b.owner)===v.i)
     const own=original.map(b=>({...b}))
@@ -1119,6 +1126,8 @@
           $('#confirmMigration').onclick=()=>{dialog.close();send({type,enabled})}
           return
         }
+        case 'expandPreview':
+          return expansionQuote()
         case 'buildCatalog':
           if(v.o.power)return propertyQuote('build',+value)
           return send({type:'build',zone:selected,kind:+value})

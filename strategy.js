@@ -354,7 +354,7 @@ const marks=[
   ['galaxy','Más allá de la Tierra','Completá Odisea.',g=>g.mode===3&&victory(g)&&!transit(g)],
   ['ultimate','Leyenda','Unificá los 15 sectores de Última en Extremo.',g=>g.mode===3&&g.level===3&&g.outcome==='military'&&!transit(g)],
   ['variety','Ciudad diversa','Reuní inmuebles de cinco categorías distintas.',g=>new Set(allHoldings(g).map(p=>props[p.kind][4])).size>=5],
-  ['perfect','Barrio modelo','Alquilá tres edificios de nivel 3 en un mismo sector.',g=>[g,...g.past].some(w=>w.zones.some(z=>z.owner===1&&z.props.filter(p=>p.rent&&p.level===3).length===3))],
+  ['perfect','Barrio modelo','Alquilá tres edificios de nivel 3 en un mismo sector.',g=>[g,...g.past].some(w=>w.zones.some(z=>z.owner===1&&z.props.filter(p=>p.rent&&p.level===3).length>=3))],
   ['trader','Corredor inmobiliario','Vendé diez propiedades en una campaña.',g=>g.stats.sales>=10],
   ['envoy','Embajada','Conseguí cinco rendiciones en una campaña.',g=>g.stats.treaties>=5],
   ['fort','Muralla','Resistí diez ofensivas en una campaña.',g=>g.stats.repelled>=10],

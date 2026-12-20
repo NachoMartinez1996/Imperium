@@ -158,7 +158,7 @@ function help(){
     '<p>Las colonias anteriores siguen produciendo con sus propias tarifas. Administralas desde "Propiedades". Podés ver los mapas anteriores en "Estadísticas".</p>'+
     '<h3>Batallas</h3><p>Celeste indica tu dominio, gris un territorio independiente y rojo la IA. Elegí un sector vecino y tocá "Atacar". Si se rinden, sus tropas se suman a las tuyas. Si luchan, ambos pierden tantos soldados como tenga el menor. Con 200 contra 50 quedan 150.</p>'+
     '<p>La IA avanza al resolver un ataque o al pasar turno. Puede invadir incluso en inferioridad. Antes de defender podés reclutar o retirar trabajadores. Si perdés un sector también perdés sus propiedades. Los rivales se refuerzan al superar tu máximo de tropas por encima de 200.</p>'+
-    '<h3>Producción</h3><p>Tu base, tus territorios, los trabajadores y los alquileres generan monedas. Los trabajadores no combaten. Cada sector admite tres edificios de hasta tres niveles. En Propiedades podés revisar una mejora al máximo o un presupuesto para toda la campaña. Construí una planta solar y luego viviendas, bancos, industrias o academias. Las academias forman soldados automáticamente sin pagar cursos; las instalaciones con déficit se detienen. En Propiedades podés pausarlas y priorizarlas. La base y el trabajo no necesitan energía. Al vender recuperás el 80 % de lo invertido. Los precios, las rentas y las defensas aumentan con el recorrido.</p>'+
+    '<h3>Producción</h3><p>Tu base, tus territorios, los trabajadores y los alquileres generan monedas. Los trabajadores no combaten. Cada sector tiene tres terrenos iniciales; comprá terrenos adicionales con un costo progresivo. Los edificios admiten hasta tres niveles. En Propiedades podés revisar una mejora al máximo o un presupuesto para toda la campaña. Construí una planta solar y luego viviendas, bancos, industrias o academias. Las academias forman soldados automáticamente sin pagar cursos; las instalaciones con déficit se detienen. En Propiedades podés pausarlas y priorizarlas. La base y el trabajo no necesitan energía. Al vender recuperás el 80 % de lo invertido. Los precios, las rentas y las defensas aumentan con el recorrido.</p>'+
     '<p>La producción continúa con el juego cerrado. La IA espera tu turno. Desde "Ajustes" guardá una copia antes de borrar datos o cambiar de teléfono.</p>')
 }
 
@@ -332,7 +332,7 @@ ${tab===0?map():''}
 ${missionBar()}
 ${s.invasion?threat():''}
 <section class="box" id="panel">${tab===0?`<div class="row"><small>${['Independiente','Tu territorio','Custodia · IA'][z.owner]}</small><select aria-label="Sector" onchange="sel=+this.value;draw()">${s.zones.map((q,i)=>`<option value="${i}" ${i===sel?'selected':''}>${q.name} · ${q.owner===1?'◆':q.d}</option>`).join('')}</select></div>
-${z.owner===1?`<h2>${z.name}</h2><p>${z.props.length} de 3 terrenos ocupados</p><button class="primary" onclick="openTab(2)">Gestionar propiedades</button>`:`<h2>${fmt(a)} contra ${fmt(z.d)}</h2><p>${s.invasion?'Resolvé primero la defensa pendiente.':!near(z)?'Conquistá primero un sector conectado por una ruta.':forecast(a,z.d)}</p><button class="primary" ${!a||!near(z)||s.invasion?'disabled':''} onclick="attack()">${z.d?"Atacar":"Ocupar"} ${z.name}</button>`}
+${z.owner===1?`<h2>${z.name}</h2><p>${z.props.length} de ${ImperiumPower.plots(z)} terrenos ocupados</p><button class="primary" onclick="openTab(2)">Gestionar propiedades</button>`:`<h2>${fmt(a)} contra ${fmt(z.d)}</h2><p>${s.invasion?'Resolvé primero la defensa pendiente.':!near(z)?'Conquistá primero un sector conectado por una ruta.':forecast(a,z.d)}</p><button class="primary" ${!a||!near(z)||s.invasion?'disabled':''} onclick="attack()">${z.d?"Atacar":"Ocupar"} ${z.name}</button>`}
 <div class="localNote"><div class="row"><small>Historia de ${z.name}</small><button class="storyButton" onclick="showStory()">Bitácora</button></div><p>${sectorStory(s,sel)}</p></div>
 ${count(2)&&!s.invasion?'<button class="wide" id="waitTurn" onclick="waitTurn()">Pasar turno · Dejar avanzar a la IA</button>':''}
 <p>Últimos informes</p>${s.log.map(l=>'<article>'+l+'</article>').join('')}`:tab===1?troops():estate()}</section>`}`
@@ -377,13 +377,28 @@ function powerControl(i,priority){
 function confirmProperty(i,improve=false){
   if(!playing||s.end||dialog.open)return
   const w=estateWorld(),z=estateZone(),original=improve?z.props[i]:null
-  if(z.owner!==1||(improve?!original||original.level>=3:z.props.length>=3))return
+  if(z.owner!==1||(improve?!original||original.level>=3:z.props.length>=ImperiumPower.plots(z)))return
   const b=improve?{...original,level:original.level+1}:{kind:i,level:1,rent:ImperiumPower.isLease(i)}
   const cost=improve?upgradePrice(original,rules(w)):propertyCost(i,rules(w))
   const before=powerGrid(w),after=ImperiumPower.grid(improve?holdings(w).map(x=>x===original?b:x):[...holdings(w),b],x=>rentIncome(x,rules(w)),s.autoTraining!==false,stage(w),w.starterPower||0)
   modal('<h2>'+(improve?'Mejorar ':'Construir ')+props[b.kind][0]+'</h2><p>'+propertyDescription(b,w)+'</p>'+pairs([['Costo',cost],['Saldo restante',s.money-cost],['Balance eléctrico actual',before.balance],['Balance si funciona',after.balance]])+
     (after.inactive>0?'<p>⚠ Algunas instalaciones pueden quedar sin energía.</p>':'')+'<button class="primary" id="confirmProperty">Confirmar</button>')
   $('#confirmProperty').onclick=()=>{if(estateWorld()!==w||estateZone()!==z||(improve&&z.props[i]!==original))return;dialog.close();if(improve)upgrade(i);else buy(i)}
+}
+function confirmExpansion(){
+  if(!playing||s.end||dialog.open)return
+  const g=s,w=estateWorld(),z=estateZone(),P=ImperiumPower
+  const capacity=P.plots(z),price=P.plotPrice(z,propertyCost(1,rules(w)))
+  if(z.owner!==1||capacity>=P.MAX_PLOTS||P.extraPlots([s,...s.past])>=P.MAX_EXTRA_PLOTS)return
+  modal('<small>Ampliación · '+z.name+'</small><h2>Comprar un terreno adicional</h2>'+pairs([['Terrenos actuales',capacity],['Después de ampliar',capacity+1],['Costo',price],['Saldo restante',Math.floor(s.money)-price]])+'<p>El terreno queda disponible para otra propiedad. Comprar el terreno no incluye construir el edificio.</p><button id="confirmExpansion" class="primary" '+(s.money<price?'disabled':'')+'>Confirmar · '+fmt(price)+' monedas</button>')
+  $('#confirmExpansion').onclick=()=>{
+    if(!playing||s!==g||s.end||estateWorld()!==w||estateZone()!==z||z.owner!==1||P.plots(z)!==capacity)return
+    if(refreshSlot(mode))return changedElsewhere(mode)
+    if(P.extraPlots([s,...s.past])>=P.MAX_EXTRA_PLOTS||!spend(price))return
+    dialog.close();z.plots=capacity+1;s.stats.onBuildings+=price
+    log('Ampliación de '+z.name+' · '+z.plots+' terrenos por '+fmt(price)+' monedas.')
+    sync();announce('buy','Terreno adicional adquirido en '+z.name+'.')
+  }
 }
 function offerSale(i){
   const z=estateZone(),p=z.props[i]
@@ -409,13 +424,13 @@ function estate(){
   const z=estateZone()
   const worlds=s.past.length?'<label class="row">Mundo<select id="estateWorld" onchange="chooseEstate(+this.value)"><option value="-1">'+planet(s)+' · Actual</option>'+
     s.past.map((w,i)=>'<option value="'+i+'" '+(estateIndex===i?'selected':'')+'>'+planetNames[i]+' · '+fmt(rentTotal(w))+'/min</option>').join('')+'</select></label>':''
-  const options=world.zones.map((q,i)=>q.owner===1?'<option value="'+i+'" '+(z===q?'selected':'')+'>'+q.name+' · '+q.props.length+'/3</option>':'').join('')
+  const options=world.zones.map((q,i)=>q.owner===1?'<option value="'+i+'" '+(z===q?'selected':'')+'>'+q.name+' · '+q.props.length+'/'+ImperiumPower.plots(q)+'</option>':'').join('')
   const r=rules(world)
   const bulk='<div class="bulk"><button onclick="preview(\'world\')">Mejorar todo en '+planet(world)+'</button>'+
     (s.past.length?'<button onclick="preview(\'all\')">Mejorar toda la campaña</button>':'')+'</div>'
   return worlds+'<label class="row">Colonia<select aria-label="Colonia" onchange="if(estateIndex===-1)sel=+this.value;else estateSector=+this.value;draw()">'+options+'</select></label>'+
-    '<small>'+planet(world)+' · '+r.name+' · Tarifas locales</small><h2>'+z.props.length+' de 3 terrenos</h2><p>Las viviendas y comercios se alquilan; las centrales, fábricas, bancos, centros de investigación y academias funcionan automáticamente. Mejorá hasta el nivel 3. Si vendés, recuperás el 80 % de lo invertido.</p>'+
-    powerStatus({...ImperiumPower.summary(powerGrid(world))})+bulk+z.props.map(propertyRow).join('')+(z.props.length<3?'<h3>Nueva construcción</h3>'+catalog():'')
+    '<small>'+planet(world)+' · '+r.name+' · Tarifas locales</small><h2>'+z.props.length+' de '+ImperiumPower.plots(z)+' terrenos</h2><p>Las viviendas y comercios se alquilan; las centrales, fábricas, bancos, centros de investigación y academias funcionan automáticamente. Mejorá hasta el nivel 3. Si vendés, recuperás el 80 % de lo invertido.</p>'+
+    powerStatus({...ImperiumPower.summary(powerGrid(world))})+bulk+plotExpansionPanel(z,r,Math.floor(s.money),!s.end,ImperiumPower.extraPlots([s,...s.past])<ImperiumPower.MAX_EXTRA_PLOTS,(label,off)=>'<button class="wide" '+(off?'disabled':'')+' onclick="confirmExpansion()">'+label+'</button>')+z.props.map(propertyRow).join('')+(z.props.length<ImperiumPower.plots(z)?'<h3>Nueva construcción</h3>'+catalog():'')
 }
 function sync(){
   save();draw()
@@ -435,7 +450,7 @@ function spend(n,atPort=false){
 function announce(cue,text){toast(text);radio.action(cue,text)}
 function buy(i){
   const z=estateZone(),price=propertyCost(i,rules(estateWorld()))
-  if(z.owner!==1||z.props.length>=3||!spend(price))return
+  if(z.owner!==1||z.props.length>=ImperiumPower.plots(z)||!spend(price))return
   z.props.push({kind:i,rent:false,level:1,invested:price})
   s.stats.onBuildings+=price;s.stats.built++
   sync()

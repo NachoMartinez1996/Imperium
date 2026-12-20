@@ -42,11 +42,12 @@
     valid(Array.isArray(zones)&&zones.length===15)
     for(let i=0;i<zones.length;i++){
       const z=zones[i]
-      object(z,['x','y','owner','d','name','links','props'])
+      object(z,['x','y','owner','d','name','links','props'],old?[]:['plots'])
+      if('plots'in z)valid(int(z.plots,ImperiumPower.MAX_PLOTS)&&z.plots>ImperiumPower.BASE_PLOTS)
       valid(plain(z.name,48)&&int(z.x,1080)&&int(z.y,486)&&int(z.owner,2)&&int(z.d))
       valid(Array.isArray(z.links)&&z.links.length>0&&z.links.length<=14&&new Set(z.links).size===z.links.length)
       valid(z.links.every(j=>int(j,14)&&j!==i&&Array.isArray(zones[j]?.links)&&zones[j].links.includes(i)))
-      valid(Array.isArray(z.props)&&z.props.length<=(z.owner===1||g.power===1&&z.owner===2?3:0))
+      valid(Array.isArray(z.props)&&z.props.length<=(z.owner===1||g.power===1&&z.owner===2?ImperiumPower.plots(z):0))
       for(const p of z.props)checkInvestment(p,world,g,old)
     }
     const graph=new Set([0])
@@ -119,6 +120,7 @@
     if('end'in g)valid(plain(g.end,120)&&['economic','military','defeat'].includes(g.outcome))
     else if('outcome'in g)valid(!old&&victory(g))
     checkMap(g,g,old)
+    valid(ImperiumPower.extraPlots([g,...g.past])<=ImperiumPower.MAX_EXTRA_PLOTS)
     if('invasion'in g){
       const v=g.invasion
       object(v,['from','to','force'])

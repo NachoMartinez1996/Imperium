@@ -43,7 +43,7 @@ async function runSuite(){
  let browser
  try{
   browser=await chromium.launch({executablePath:process.env.IMPERIUM_CHROME||undefined})
-  for(const run of [management,economicJourney,economy,campaigns,readingAndCombat,legacySaves])if(!process.env.IMPERIUM_CASE||process.env.IMPERIUM_CASE===run.name)await test(browser,url,run)
+  for(const run of [landExpansion,management,economicJourney,economy,campaigns,readingAndCombat,legacySaves])if(!process.env.IMPERIUM_CASE||process.env.IMPERIUM_CASE===run.name)await test(browser,url,run)
  }finally{
   await browser?.close()
   server.close()
@@ -497,6 +497,28 @@ async function legacySaves(p,ctx,url){
  console.log('Copias 1.4 y 1.5, producción pendiente, inversión histórica y reapertura de una victoria antigua verificadas.')
 }
 
+async function landExpansion(p,ctx,url){
+ await p.addInitScript(()=>{window.clock=1800000000000;Date.now=()=>window.clock})
+ await p.goto(url)
+ await p.evaluate(()=>{
+   mode=0;newLevel=1;fresh();dialog.close();sel=0;openTab(2)
+   s.money=20000;buy(18);buy(17);buy(21)
+   const old=JSON.stringify(s);if(validateCampaign(old,0).zones[0].plots!==undefined)throw Error('legacy')
+   buy(0);if(s.zones[0].props.length!==3)throw Error('limit')
+ })
+ const before=await p.evaluate(()=>s.money)
+ await p.locator('.plotExpansion button').click()
+ await p.click('#confirmExpansion')
+ assert.equal(await p.evaluate(()=>s.money),before-750)
+ assert.deepEqual(await p.evaluate(()=>[s.zones[0].plots,s.zones[0].props.length]),[4,3])
+ await p.evaluate(()=>{buy(0);rent(3);const g=validateCampaign(JSON.stringify(s),0);if(g.zones[0].plots!==4||g.zones[0].props.length!==4)throw Error('backup');home()})
+ await p.reload();await p.click('#continueWorld');await p.evaluate(()=>openTab(2))
+ assert.deepEqual(await p.evaluate(()=>[s.zones[0].plots,s.zones[0].props.length]),[4,4])
+ assert.match(await p.locator('.plotExpansion').innerText(),/3.000/)
+ await p.evaluate(()=>{offerSale(3);document.querySelector('#confirmSale').click()})
+ assert.deepEqual(await p.evaluate(()=>[s.zones[0].plots,s.zones[0].props.length]),[4,3])
+ console.log('Ampliación de guardado previo, cuarto inmueble, precio progresivo, copia, recarga y venta verificados.')
+}
 async function management(p,ctx,url){
  await p.addInitScript(()=>{window.clock=1800000000000;Date.now=()=>window.clock})
  await p.goto(url)

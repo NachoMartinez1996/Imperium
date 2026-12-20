@@ -21,6 +21,12 @@ function catalog(){
     selector:'id="category" onchange="category=this.value;draw()"',
     button:(i,price)=>'<button class="wide" onclick="confirmProperty('+i+')">Construir · '+fmt(price)+' monedas</button>'})
 }
+function plotExpansionPanel(z,r,money,canAct,withinLimit,button){
+  const P=ImperiumPower,capacity=P.plots(z)
+  if(capacity>=P.MAX_PLOTS||!withinLimit)return '<p>Alcanzaste el límite técnico de terrenos de '+(capacity>=P.MAX_PLOTS?'este sector.':'esta campaña.')+'</p>'
+  const price=P.plotPrice(z,propertyCost(1,r))
+  return '<article class="plotExpansion"><h3>Ampliar territorio</h3><p>'+fmt(capacity-z.props.length)+' terrenos libres · '+fmt(capacity+1)+' terrenos tras la ampliación. El terreno no incluye un edificio.</p>'+button('Comprar terreno · '+fmt(price)+' monedas',!canAct||money<price)+'</article>'
+}
 function planUpgrades(worlds,budget,only){
   const items=[]
   for(const w of worlds)for(const z of w.zones)if(z.owner===1){

@@ -122,3 +122,54 @@ test('Odiseas nuevas conservan producción de academias al avanzar, 39 viajes po
   assert.equal(g.result.winner,kind==='coop'?2:0)
  }
 })
+
+test('ampliación progresiva, propiedad del terreno, precios y paridad en todas las modalidades',()=>{
+ for(const clock of ['turn','live','delay'])for(const level of [0,1,2,3])for(const [kind,mode] of [['duel',0],['duel',1],['duel',2],['race',0],['coop',0]]){
+  const g=game(clock,{level,kind,mode}),w=g.worlds[1],z=w.zones[0],p=g.players[0]
+  const r=B.rules(w),base=B.propertyCost(1,r)
+  assert.equal(P.plots(z),3);assert.equal(P.plots(w.zones.find(x=>x.owner===1)),3)
+  p.money=1e7
+  for(const k of [18,17,21])buy(g,k)
+  assert.throws(()=>buy(g,0),E.Invalid)
+  const before=p.money
+  act(g,0,'expand',{zone:0,price:1})
+  assert.equal(p.money,before-base);assert.equal(P.plots(z),4)
+  assert.equal(z.props.length,3)
+  buy(g,0);assert.equal(z.props.length,4)
+  const next=p.money
+  act(g,0,'expand',{zone:0})
+  assert.equal(p.money,next-base*4);assert.equal(P.plots(z),5)
+  act(g,0,'sell',{zone:0,id:z.props[3].id})
+  assert.equal(P.plots(z),5);assert.equal(z.props.length,3)
+  p.money=0
+  assert.throws(()=>act(g,0,'expand',{zone:0}),E.Invalid)
+  assert.equal(P.plots(z),5)
+  assert.throws(()=>act(g,0,'expand',{zone:w.zones.findIndex(x=>x.owner===1)}),E.Invalid)
+  z.plots=P.MAX_PLOTS;p.money=1e8
+  assert.throws(()=>act(g,0,'expand',{zone:0}),E.Invalid)
+  assert.equal(z.plots,P.MAX_PLOTS)
+ }
+})
+test('propiedad transferida a terreno ampliado; oferta territorial caduca al ampliar',()=>{
+ const g=game('live'),w=g.worlds[1],a=g.players[0],b=g.players[1];a.money=b.money=100000
+ const source=w.zones[0],dest=w.zones.findIndex(z=>z.owner===1)
+ for(let k=0;k<3;k++)act(g,1,'build',{zone:dest,kind:0})
+ buy(g,0)
+ const id=source.props[0].id
+ const terms={kind:'Propiedad',buy:false,price:100,term:1,interest:0,zone:0,dest,item:id}
+ assert.throws(()=>act(g,0,'propose',terms),E.Invalid)
+ act(g,1,'expand',{zone:dest})
+ act(g,0,'propose',terms)
+ act(g,1,'accept',{id:g.offers[0].id})
+ assert.equal(w.zones[dest].props.length,4);assert.equal(P.plots(w.zones[dest]),4)
+ const sector=w.zones.findIndex(z=>z.cap<0&&z.owner<0);w.zones[sector].owner=0
+ act(g,0,'propose',{...terms,kind:'Territorio',zone:sector,item:0})
+ const offer=g.offers[0].id
+ act(g,0,'expand',{zone:sector})
+ assert.throws(()=>act(g,1,'accept',{id:offer}),E.Invalid)
+ assert.equal(w.zones[sector].owner,0)
+ act(g,0,'cancel',{id:offer})
+ act(g,0,'propose',{...terms,kind:'Territorio',zone:sector,item:0})
+ act(g,1,'accept',{id:g.offers[0].id})
+ assert.equal(w.zones[sector].owner,1);assert.equal(P.plots(w.zones[sector]),4)
+})

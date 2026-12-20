@@ -60,6 +60,9 @@ module.exports = async function testProfiles({ browser, db, url, sdk, errors }) 
           draw()
           buy(18)
           buy(17)
+          buy(21)
+          confirmExpansion();document.querySelector('#confirmExpansion').click()
+          buy(0)
           work(10)
         }
         home()
@@ -79,6 +82,8 @@ module.exports = async function testProfiles({ browser, db, url, sdk, errors }) 
     await loaded(a)
     const first = (await db.doc('mpUsers/' + profile + '/solo/0').get()).data()
     assert.equal(JSON.parse(first.data).workers, 10)
+    assert.equal(JSON.parse(first.data).zones[0].plots,4)
+    assert.equal(JSON.parse(first.data).zones[0].props.length,4)
     assert.ok(await a.evaluate(() => !!localStorage.getItem('imperium.campaign.0')))
     assert.ok(
       await a.evaluate(
@@ -95,11 +100,13 @@ module.exports = async function testProfiles({ browser, db, url, sdk, errors }) 
         slots[0].zones[0].props[0].kind,
         slots[0].zones[0].props[1].kind,
         slots[0].workers,
+        slots[0].zones[0].plots,
+        slots[0].zones[0].props.length,
         !!awards.finance,
         $('#appearance').value,
         $('#volume').value,
       ]),
-      [18,17,10,true,'dark','45'],
+      [18,17,10,4,4,true,'dark','45'],
     )
     await b.evaluate(() => {
       mode = 0

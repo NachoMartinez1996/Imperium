@@ -189,12 +189,27 @@ async function run() {
     await c.waitForFunction(()=>document.querySelector('#duel .powerStatus').textContent.includes('12 disponibles'))
     assert.equal(await c.inputValue('#mpCategory'),'Energía')
     assert.match(await c.locator('#duel .owned').innerText(),/Planta solar/)
+    for(let n=0;n<3;n++){
+      await c.waitForTimeout(350)
+      await c.click('[data-act=end]')
+      await a.waitForSelector('[data-act=end]:enabled')
+      await a.waitForTimeout(350)
+      await a.click('[data-act=end]')
+      await c.waitForSelector('[data-act=end]:enabled')
+    }
+    await c.locator('[data-act=expandPreview]').click()
+    await c.click('#confirmMPExpansion')
+    await c.waitForFunction(()=>document.querySelector('#duel .plotExpansion')?.textContent.includes('3.000'))
+    assert.match(await c.locator('#duel h2').allTextContents().then(x=>x.join(' ')),/1 de 4 terrenos/)
+
     await c.reload()
     await c.click('#openDuel')
     await c.click('[data-act=open]')
     await c.waitForSelector('.mpMap')
     assert.equal(await c.locator('.mpStats b').nth(1).textContent(), '105')
     assert.match(await c.locator('#duel .powerStatus').textContent(),/12 disponibles/)
+    await page(c,2)
+    assert.match(await c.locator('#duel h2').allTextContents().then(x=>x.join(' ')),/1 de 4 terrenos/)
     await c.click('[data-act=exit]')
     await c.evaluate(() => {
       window.clock = Date.now()

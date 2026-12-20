@@ -156,6 +156,10 @@ var ImperiumEngine = (() => {
     "power.js"(exports, module) {
       (function() {
         const STARTER_POWER = 4;
+        const BASE_PLOTS = 3, MAX_PLOTS = 30, MAX_EXTRA_PLOTS = 2400;
+        const plots = (z) => z.plots ?? BASE_PLOTS;
+        const plotPrice = (z, base) => base * (plots(z) - BASE_PLOTS + 1) ** 2;
+        const extraPlots = (worlds) => worlds.reduce((sum, w) => sum + w.zones.reduce((n, z) => n + plots(z) - BASE_PLOTS, 0), 0);
         const generators = { 2: 24, 15: 16, 16: 60, 18: 8, 19: 32 };
         const loads = { 0: 2, 1: 4, 3: 1, 4: 3, 5: 5, 6: 1, 7: 4, 8: 8, 9: 2, 10: 5, 11: 10, 12: 3, 13: 8, 14: 12, 17: 6, 20: 4, 21: 4 };
         const isGenerator = (k) => Object.hasOwn(generators, k);
@@ -212,7 +216,7 @@ var ImperiumEngine = (() => {
           const before = net();
           money += Math.floor((rule.capital + zones.length * rule.sector + before.money) * scale);
           let made = null, improved = null;
-          const free = zones.find((z) => z.props.length < 3);
+          const free = zones.find((z) => z.props.length < plots(z));
           if (free) {
             const hasAcademy = buildings().some((b) => b.kind === 17);
             const kind = before.supply < 6 || before.balance < 0 ? 18 : !hasAcademy ? 17 : before.balance >= 2 && buildings().filter((b) => isEconomic(b.kind)).length < zones.length ? 0 : before.balance >= 6 ? 17 : 18;
@@ -241,7 +245,7 @@ var ImperiumEngine = (() => {
           }
           return { money, improved, formed: Math.floor(before.soldiers * scale * 5), made, net: net() };
         }
-        const api = { STARTER_POWER, generators, loads, isGenerator, isLease, isEconomic, output, demand, troops, active, grid, summary, describe, retrofit, formation, developAI };
+        const api = { STARTER_POWER, BASE_PLOTS, MAX_PLOTS, MAX_EXTRA_PLOTS, plots, plotPrice, extraPlots, generators, loads, isGenerator, isLease, isEconomic, output, demand, troops, active, grid, summary, describe, retrofit, formation, developAI };
         if (typeof module === "object") module.exports = api;
         else window.ImperiumPower = api;
       })();
@@ -756,7 +760,7 @@ var ImperiumEngine = (() => {
           check(!g.pending.some((a) => a.zone === x.zone), "Sector bajo ataque.");
           if (execute)
             check(
-              x.signature === JSON.stringify(x.kind === "Territorio" ? z.props : z.props.find((b2) => b2.id === x.item)),
+              x.signature === JSON.stringify(x.kind === "Territorio" ? z.plots ? { plots: z.plots, props: z.props } : z.props : z.props.find((b2) => b2.id === x.item)),
               "Cambi\xF3 el activo. Cre\xE1 una propuesta nueva."
             );
           if (x.kind === "Territorio") {
@@ -782,7 +786,7 @@ var ImperiumEngine = (() => {
             } else {
               const dest = w.zones[x.dest];
               check(
-                dest.owner === 1 - seller && dest.props.length < 3 && !g.pending.some((a) => a.zone === x.dest),
+                dest.owner === 1 - seller && dest.props.length < P.plots(dest) && !g.pending.some((a) => a.zone === x.dest),
                 "Falta un terreno libre del comprador."
               );
               if (execute) {
@@ -823,7 +827,7 @@ var ImperiumEngine = (() => {
         if (["Territorio", "Alquiler", "Propiedad"].includes(x.kind)) {
           const z = w.zones[x.zone];
           x.signature = JSON.stringify(
-            x.kind === "Territorio" ? z.props : z.props.find((b) => b.id === x.item)
+            x.kind === "Territorio" ? z.plots ? { plots: z.plots, props: z.props } : z.props : z.props.find((b) => b.id === x.item)
           );
         }
         x.label = x.kind + (x.kind === "Territorio" ? " \u2022 " + w.zones[x.zone].name : ["Alquiler", "Propiedad"].includes(x.kind) ? " \u2022 " + props[w.zones[x.zone].props.find((y) => y.id === x.item).kind][0] + " en " + w.zones[x.zone].name + (x.kind === "Propiedad" ? " \u2192 " + w.zones[x.dest].name : "") : "") + (treaties.includes(x.kind) || x.kind === "Rendici\xF3n" ? "" : (x.buy ? " \u2022 Solicita por " : " \u2022 Ofrece ") + x.price + (x.kind === "Soldados" ? " soldados" : " monedas")) + (x.kind === "Pr\xE9stamo" ? " + " + x.interest + " %" : "") + (treaties.includes(x.kind) || ["Alquiler", "Pr\xE9stamo"].includes(x.kind) ? " \u2022 " + x.term + " ciclos" : "");
@@ -1056,9 +1060,16 @@ var ImperiumEngine = (() => {
         const p = g.players[i], w = world(g, i), z = w.zones[num(a.zone, 0, 14)], r = rules(w);
         check(z.owner === i, "Ese sector no es tuyo.");
         let label;
-        if (a.type === "build") {
+        if (a.type === "expand") {
+          const capacity = P.plots(z);
+          check(capacity < P.MAX_PLOTS, "L\xEDmite t\xE9cnico de terrenos alcanzado.");
+          const price = P.plotPrice(z, propertyCost(1, r));
+          pay(p, price);
+          z.plots = capacity + 1;
+          label = "Ampliaci\xF3n a " + z.plots + " terrenos \u2022 " + price;
+        } else if (a.type === "build") {
           const kind = num(a.kind, 0, g.o.power ? props.length - 1 : 17), price = propertyCost(kind, r);
-          check(z.props.length < 3, "Terrenos completos.");
+          check(z.props.length < P.plots(z), "Terrenos completos.");
           pay(p, price);
           z.props.push({ id: ++g.serial, kind, level: 1, rent: false, invested: price, owner: i });
           p.stats.built++;
@@ -1246,6 +1257,7 @@ var ImperiumEngine = (() => {
               }
               case "powerPause":
               case "powerPriority":
+              case "expand":
               case "build":
               case "upgrade":
               case "rent":

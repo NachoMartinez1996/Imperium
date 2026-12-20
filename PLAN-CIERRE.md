@@ -1,3 +1,11 @@
+# Imperium 3.1.0 · Ampliaciones territoriales
+
+- Terrenos iniciales: 3; ampliación de un terreno por vez con precio cuadrático sobre Mercado orbital local, hasta una cota técnica de 30 por sector y 2.400 adicionales por campaña individual. No se modifican las partidas existentes hasta adquirir una ampliación. Capacidad ligada al territorio, conserva parcelas al vender inmuebles; validación de copias y transferencia, precios calculados por motor y acción transaccional privada. Catálogo y panel de ampliación común a ambas modalidades. IA utiliza capacidad disponible, sin nuevas compras automáticas de parcelas.
+- Validación: 30 pruebas del motor (60 combinaciones de modo/mapa/ritmo/dificultad, capacidad, saldo, transferencia y ofertas obsoletas); Chromium individual (ampliación, cuarto inmueble, copia, recarga, venta y regresiones de 12 campañas y 40 mundos); PWA desde 2.1; Firestore emulado con dos móviles, ampliación y recarga, sincronización de campañas ampliadas. Pendiente: dispositivos reales y partidas prolongadas. No se modifican reglas ni servicios de Firebase.
+- Otros paneles todavía pendientes de unificación visual: esta entrega se centra en terrenos.
+
+---
+
 # Imperium 3.0.4 · Catálogo de propiedades compartido
 
 - La campaña individual y el multijugador utilizan un único renderizador de catálogo, con ocho categorías, tarjetas, iconos, costos y prestaciones por nivel. Se conserva el filtro en cada encuentro durante las actualizaciones; las partidas de economía clásica mantienen su catálogo de 18 propiedades. Las propiedades adquiridas usan las tarjetas y los controles de la campaña individual, conservando sus alquileres y operaciones entre jugadores.

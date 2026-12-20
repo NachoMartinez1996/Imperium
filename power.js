@@ -2,6 +2,11 @@
 ;(function () {
   // Generación, consumo por nivel, soldados/min por nivel. IDs históricos inmutables.
   const STARTER_POWER = 4
+  // Capacidad del territorio. Guardados anteriores sin el campo conservan tres parcelas.
+  const BASE_PLOTS=3, MAX_PLOTS=30, MAX_EXTRA_PLOTS=2400
+  const plots=z=>z.plots??BASE_PLOTS
+  const plotPrice=(z,base)=>base*(plots(z)-BASE_PLOTS+1)**2
+  const extraPlots=worlds=>worlds.reduce((sum,w)=>sum+w.zones.reduce((n,z)=>n+plots(z)-BASE_PLOTS,0),0)
   const generators = {2:24, 15:16, 16:60, 18:8, 19:32}
   const loads = {0:2, 1:4, 3:1, 4:3, 5:5, 6:1, 7:4, 8:8, 9:2, 10:5, 11:10, 12:3, 13:8, 14:12, 17:6, 20:4, 21:4}
   const isGenerator = k => Object.hasOwn(generators,k)
@@ -57,7 +62,7 @@
     const before=net()
     money+=Math.floor((rule.capital+zones.length*rule.sector+before.money)*scale)
     let made=null,improved=null
-    const free=zones.find(z=>z.props.length<3)
+    const free=zones.find(z=>z.props.length<plots(z))
     if(free){
       const hasAcademy=buildings().some(b=>b.kind===17)
       const kind=before.supply<6||before.balance<0?18:!hasAcademy?17:before.balance>=2&&buildings().filter(b=>isEconomic(b.kind)).length<zones.length?0:before.balance>=6?17:18
@@ -80,7 +85,7 @@
     }
     return {money,improved,formed:Math.floor(before.soldiers*scale*5),made,net:net()}
   }
-  const api={STARTER_POWER,generators,loads,isGenerator,isLease,isEconomic,output,demand,troops,active,grid,summary,describe,retrofit,formation,developAI}
+  const api={STARTER_POWER,BASE_PLOTS,MAX_PLOTS,MAX_EXTRA_PLOTS,plots,plotPrice,extraPlots,generators,loads,isGenerator,isLease,isEconomic,output,demand,troops,active,grid,summary,describe,retrofit,formation,developAI}
   if(typeof module==='object')module.exports=api
   else window.ImperiumPower=api
 })()

@@ -560,7 +560,7 @@ function bargain(g, x, execute) {
     if (execute)
       check(
         x.signature ===
-          JSON.stringify(x.kind === 'Territorio' ? z.props : z.props.find((b) => b.id === x.item)),
+          JSON.stringify(x.kind === 'Territorio' ? (z.plots?{plots:z.plots,props:z.props}:z.props) : z.props.find((b) => b.id === x.item)),
         'Cambió el activo. Creá una propuesta nueva.',
       )
     if (x.kind === 'Territorio') {
@@ -590,7 +590,7 @@ function bargain(g, x, execute) {
         const dest = w.zones[x.dest]
         check(
           dest.owner === 1 - seller &&
-            dest.props.length < 3 &&
+            dest.props.length < P.plots(dest) &&
             !g.pending.some((a) => a.zone === x.dest),
           'Falta un terreno libre del comprador.',
         )
@@ -632,7 +632,7 @@ function propose(g, i, a) {
   if (['Territorio', 'Alquiler', 'Propiedad'].includes(x.kind)) {
     const z = w.zones[x.zone]
     x.signature = JSON.stringify(
-      x.kind === 'Territorio' ? z.props : z.props.find((b) => b.id === x.item),
+      x.kind === 'Territorio' ? (z.plots?{plots:z.plots,props:z.props}:z.props) : z.props.find((b) => b.id === x.item),
     )
   }
   x.label =
@@ -913,10 +913,17 @@ function manage(g, i, a) {
     r = rules(w)
   check(z.owner === i, 'Ese sector no es tuyo.')
   let label
-  if (a.type === 'build') {
+  if(a.type==='expand'){
+    const capacity=P.plots(z)
+    check(capacity<P.MAX_PLOTS,'Límite técnico de terrenos alcanzado.')
+    const price=P.plotPrice(z,propertyCost(1,r))
+    pay(p,price)
+    z.plots=capacity+1
+    label='Ampliación a '+z.plots+' terrenos • '+price
+  } else if (a.type === 'build') {
     const kind = num(a.kind, 0, g.o.power?props.length-1:17),
       price = propertyCost(kind, r)
-    check(z.props.length < 3, 'Terrenos completos.')
+    check(z.props.length < P.plots(z), 'Terrenos completos.')
     pay(p, price)
     z.props.push({ id: ++g.serial, kind, level: 1, rent: false, invested: price, owner: i })
     p.stats.built++
@@ -1097,6 +1104,7 @@ function command(g, i, a) {
         }
         case 'powerPause':
         case 'powerPriority':
+        case 'expand':
         case 'build':
         case 'upgrade':
         case 'rent':

@@ -8,6 +8,8 @@ Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" par
 
 ## Campañas individuales
 
+**Novedad de 3.1.0.** Ampliá cualquier territorio propio comprando terrenos adicionales a precios progresivos; conservá las propiedades existentes y utilizá las parcelas liberadas al vender.
+
 **Novedad de 3.0.4.** Catálogo por categoría compartido entre partidas individuales y multijugador, con las prestaciones de cada nivel y tarjetas de propiedades coherentes.
 
 **Novedad de 3.0.3.** En multijugador, el resumen de recursos acompaña el desplazamiento y Ejército distingue los efectivos en armas, trabajadores y reservas. Movilización y reclutamiento funcionan como en individual.
@@ -82,7 +84,7 @@ Las guarniciones dependen de la dificultad, la etapa, la posición del sector y 
 
 En "Ejército" escribí una cantidad entera positiva y tocá "Asignar" para pasar soldados al trabajo o "Retirar" para que vuelvan a combatir. También podés movilizarlos a todos. El reclutamiento tiene un campo independiente, con precio total y botón "Máx.".
 
-Al empezar ganás 120 monedas por minuto más 20 por sector y 4 por trabajador. Cada sector admite tres propiedades. La mejora al nivel 2 cuesta el 60 % del precio local de construcción y la del nivel 3 cuesta el precio completo. La renta depende del inmueble y del nivel. Al vender recuperás el 80 % del dinero invertido, incluidas las mejoras.
+Al empezar ganás 120 monedas por minuto más 20 por sector y 4 por trabajador. Cada sector empieza con tres terrenos y admite ampliaciones pagas progresivas. La mejora al nivel 2 cuesta el 60 % del precio local de construcción y la del nivel 3 cuesta el precio completo. La renta depende del inmueble y del nivel. Al vender recuperás el 80 % del dinero invertido, incluidas las mejoras.
 
 La producción usa el reloj del dispositivo y sigue al cerrar el juego, cambiar de campaña o ganar. La derrota detiene la producción. La IA espera tu turno.
 

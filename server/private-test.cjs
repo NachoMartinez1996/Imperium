@@ -187,6 +187,14 @@ async function test() {
     ps=await load(powered)
     assert.equal(ps.players[0].army,130)
     assert.equal(ps.players[0].stats.formed,30)
+    const balance=ps.players[0].money
+    const expansions=await Promise.allSettled([order(a,powered,ps,'expand',{zone:0}),order(a,powered,ps,'expand',{zone:0})])
+    assert.equal(expansions.filter(x=>x.status==='fulfilled').length,1)
+    ps=await load(powered)
+    assert.equal(ps.worlds[1].zones[0].plots,4)
+    assert.equal(ps.players[0].money,balance-750)
+    assert.equal(ps.worlds[1].zones[0].props.length,2)
+
     console.log('OK • Construcción energética y producción por ronda: concurrencia sin duplicaciones')
     // La cuota se aplica también si el cliente escribe directamente.
     await admin.doc('privateQuota/privateA').update({ count: 20 })

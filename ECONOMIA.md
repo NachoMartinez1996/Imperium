@@ -23,6 +23,14 @@ Diseño basado en la propuesta de Exe y Nacho: el desarrollo energético permite
 
 La planta solar cuesta 320/400/520/680 monedas en Fácil/Normal/Difícil/Extremo en el primer mundo. Las 22 propiedades tienen descripción, icono, costo, capacidad, consumo y beneficios por nivel en el catálogo. Los precios mantienen los multiplicadores de dificultad y Odisea, y los niveles 2/3 conservan sus costos de 60 %/100 % de construcción. Los generadores de mayor capacidad ahorran terrenos; los pequeños permiten iniciar con menor inversión. Se conserva la devolución del 80 % en venta. Las mejoras masivas calculan un presupuesto y su efecto previsto; las instalaciones sin energía pueden seguir esperando o suspenderse.
 
+## Ampliación territorial (3.1.0)
+
+Las campañas existentes y nuevas conservan tres terrenos iniciales por sector. En Propiedades se puede comprar un terreno adicional por vez; el costo se calcula como el precio local del Mercado orbital multiplicado por el cuadrado del número de ampliación del territorio. En Normal, primer mundo: 750, 3.000, 6.750, 12.000 monedas. La dificultad y Odisea ajustan el precio base. Construir el edificio se paga por separado.
+
+El terreno ampliado pertenece al territorio y persiste al vender edificios, conquistar o transferir el sector. Las reglas de pérdida de inmuebles no cambian. En una Odisea individual se pueden ampliar también los mundos archivados gestionables. En multijugador se respeta el ritmo, turno y validación de órdenes; una oferta territorial previa debe renovarse si se amplía el terreno. Los compradores pueden recibir inmuebles en parcelas añadidas. La IA usa terrenos que estén disponibles, incluso conquistados, pero no compra ampliaciones automáticamente en esta versión.
+
+Para proteger el almacenamiento de Firebase y las copias extensas, la cota técnica es de 30 terrenos por sector y 2.400 parcelas añadidas por campaña individual. No hay aumento retroactivo de capacidad ni cobro por migración. La ampliación se registra como inversión inmobiliaria, no como un edificio construido. Actualizá ambos dispositivos antes de comprar terrenos en una partida compartida.
+
 ## Formación y ritmo
 
 Cada academia activa y con energía suficiente forma 6 soldados/min por nivel, o 30 por nivel y ciclo de cinco minutos/ronda en línea. Cada cinco mundos de Odisea aumenta el multiplicador de formación en uno. Se acumula el resto temporal entero para que muchas aperturas, cierres o actualizaciones no dupliquen ni pierdan la fracción de un soldado. La formación se activa inicialmente; se puede pausar globalmente o por edificio. No hay cobro por curso; el costo es infraestructura y capacidad. El reclutamiento directo y la movilización permanecen.
