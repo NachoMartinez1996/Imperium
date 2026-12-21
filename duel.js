@@ -457,12 +457,20 @@
     )
   }
   const link = () => location.origin + location.pathname + '#duelo=' + match
+  function empireColorControl() {
+    if (!v?.p || v.p.withdrawn) return ''
+    const availability = v.rival
+      ? 'El color actual de ' + esc(v.rival.name) + ' está reservado; el que dejás queda disponible para él.'
+      : 'El color que dejás queda disponible para quien se incorpore.'
+    return `<div class="mpColorControl"><label for="mpEmpireColor">Color de tu imperio</label><input id="mpEmpireColor" name="empireColor" type="color" value="${esc(v.p.color)}" aria-label="Elegir el color de tu imperio"><small>${availability}</small></div>`
+  }
   function invite() {
     const qr = qrcode(0, 'M')
     qr.addData(link())
     qr.make()
     return card(
       'Esperando al otro imperio',
+      empireColorControl() +
       `<p>${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}.</p><p>${v.o.power?'Economía energética. ':''}${v.o.fog===true?'Con niebla de guerra. ':v.o.fog===false?'Sin niebla de guerra. ':''}El código admite una sola incorporación. Compartilo en privado.</p><div class="mpQR">${qr.createSvgTag(4, 16)}</div>
  <strong>${match}</strong><input readonly aria-label="Enlace de invitación" value="${esc(link())}">` +
         row(btn('Copiar código', 'copy'), btn('Compartir enlace', 'share'))+btn('Cancelar invitación','abandonMatch','','','wide sale'),
@@ -892,7 +900,7 @@
         )
       : ''
     return `<small>${wins[o.goal]} • ${clocks[o.clock]} • ${o.fog===true?'Con niebla • ':o.fog===false?'Sin niebla • ':''}${privateGame ? 'Privada sin árbitro' : 'Con árbitro'}</small>
- <div class="mpNames">${identity(p)}${identity(q)}</div>
+ <div class="mpNames">${identity(p)}${identity(q)}</div>${empireColorControl()}
  <section class="mpResourceBar" aria-label="Tus recursos">${campaignResources({money:p.money,army:p.army,workers:p.work,income:'+'+fmt(v.e.rate),incomeLabel:turns?'Por ronda':'Por 5 min',territories:w.zones.filter(z=>z.owner===v.i).length,mp:true})}<div id="mpStatus" role="status"></div></section>
  ${o.power?powerStatus(v.e,turns?'ronda':'5 min',v.e.size):'<p>Economía clásica · partida anterior a la actualización.</p>'+(!end?btn(v.powerVotes?.[v.i]?'Retirar consentimiento de actualización':'Actualizar economía','powerMigrate')+(v.powerVotes?.[1-v.i]?'<p>Tu compañero ya aceptó.</p>':''):'')}
  ${panel!==0&&!end?'<p>'+esc(w.name)+' • '+esc(rules(w).name)+' • Ronda '+v.round+'</p>':''}
@@ -984,6 +992,18 @@
   })
   root.addEventListener('change', (e) => {
     const t = e.target
+    if (t.name === 'empireColor') {
+      const color = t.value.toLowerCase()
+      if (!v?.p || !/^#[0-9a-f]{6}$/.test(color)) return drawMP()
+      if (color === v.p.color.toLowerCase()) return
+      if (color === v.rival?.color?.toLowerCase()) {
+        message('Ese color lo está usando tu rival. Elegí otro color libre.')
+        return drawMP()
+      }
+      send({ type: 'color', color })
+      drawMP()
+      return
+    }
     if (t.name === 'estateCategory') {
       estateCategory=t.value
       return drawMP()

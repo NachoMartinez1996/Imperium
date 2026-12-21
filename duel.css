@@ -101,6 +101,39 @@
   gap: 10px;
   margin: 14px 0;
 }
+#duel .mpColorControl {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  margin: 8px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+#duel .mpColorControl label {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+#duel .mpColorControl input[type='color'] {
+  flex: 0 0 58px;
+  width: 58px;
+  height: 42px;
+  margin: 0;
+  padding: 4px;
+  cursor: pointer;
+}
+#duel .mpColorControl small {
+  flex: 1 1 180px;
+  margin: 0;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-transform: none;
+  font-size: 12px;
+}
 .mpNames b {
   display: inline-block;
   padding: 4px 8px;

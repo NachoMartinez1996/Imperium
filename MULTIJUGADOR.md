@@ -73,7 +73,8 @@ npm start
 1. Desde el primer celular creá un duelo de la Tierra por turnos, sin IA ni cartas. Elegí nombre, color y emblema. Dejá desmarcado "Usar árbitro externo". La pantalla debe mostrar el código y el QR sin encender ninguna computadora. Si elegiste la opción anterior y queda en "Esperando al árbitro", comprobá la terminal.
 2. Compartí el enlace en privado o escaneá el QR con el segundo celular. También podés entrar por "Unirse" y pegar el código. Elegí otro nombre y color. El primer invitado autorizado ocupa la plaza y cierra la invitación.
 3. Comprobá que ambos tengan 800 monedas y 100 soldados. En Diplomacia proponé transferir 100 monedas. Antes de aceptar los saldos deben seguir iguales. Después deben quedar en 700 y 900. Cerrá el turno del primer jugador, reclutá con el segundo y recargá la página. Al volver a "Mis duelos" debería mantenerse el estado.
-4. Para ensayar los plazos creá un segundo duelo en tiempo real con defensa y elegí una hora. Las partidas son independientes. Para evitar gastar cuota indefinidamente en pruebas, configurá también una duración total.
+4. En cualquier momento, incluso durante el turno rival, cada participante puede cambiar el color desde el selector junto a los nombres de los imperios. No consume acciones ni modifica el turno. El color que se abandona queda libre para el otro jugador; nunca se puede elegir el color que el rival esté usando en ese momento.
+5. Para ensayar los plazos creá un segundo duelo en tiempo real con defensa y elegí una hora. Las partidas son independientes. Para evitar gastar cuota indefinidamente en pruebas, configurá también una duración total.
 
 ## 5. Avisos de turno
 

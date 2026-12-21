@@ -46,6 +46,10 @@ async function test() {
   const r = (d, id) => f.doc(d, 'privateGames', id)
   try {
     const id = await make()
+    let waitingGame = await load(id)
+    await order(a, id, waitingGame, 'color', { color: '#1177cc' })
+    waitingGame = await load(id)
+    assert.equal(waitingGame.players[0].color, '#1177cc')
     const quota = await admin.doc('privateQuota/privateA').get()
     assert.equal(quota.data().count, 1)
     await assertFails(f.setDoc(f.doc(A, 'privateQuota/privateA'), { count: 0 }, { merge: true }))
@@ -72,6 +76,20 @@ async function test() {
     ])
     assert.equal(res.filter((x) => x.status === 'fulfilled').length, 1)
     let g = await load(id)
+    const firstColor = g.players[0].color, secondColor = g.players[1].color
+    await order(other, id, g, 'color', { color: '#00aabb' })
+    g = await load(id)
+    assert.equal(g.players[1].color, '#00aabb')
+    assert.equal(g.turn, 0) // Cambiar el color no consume el turno.
+    await order(a, id, g, 'color', { color: secondColor })
+    g = await load(id)
+    assert.equal(g.players[0].color, secondColor)
+    await order(other, id, g, 'color', { color: firstColor })
+    g = await load(id)
+    assert.equal(g.players[1].color, firstColor) // El color liberado queda disponible para el rival.
+    assert.equal(g.turn, 0)
+    const duplicate = await order(other, id, g, 'color', { color: g.players[0].color })
+    assert.match(duplicate.error, /color/i)
     assert.equal(g.players[0].army, 105)
     assert.equal(g.players[0].money, 800 - 5 * engine.economy(g, 0).unit)
     assert.equal(g.rev, g0.rev + 1)
@@ -161,6 +179,9 @@ async function test() {
     await order(b, timed, prior, 'catchup')
     later = await load(timed)
     assert.equal(later.result.winner, 1)
+    await order(a, timed, later, 'color', { color: '#2299aa' })
+    later = await load(timed)
+    assert.equal(later.players[0].color, '#2299aa') // También se puede cambiar después del resultado.
     await order(a, timed, later, 'rematch')
     later = await load(timed)
     const rematch = await order(b, timed, later, 'rematch')

@@ -1209,6 +1209,17 @@ var ImperiumEngine = (() => {
       function command(g, i, a) {
         if (a.type === "abandon") return abandon(g, i, a.disposition);
         check(!g.abandoned && !g.players[i]?.withdrawn, "La partida fue abandonada. Cre\xE1 una partida nueva.");
+        if (a.type === "color") {
+          check(["waiting", "active", "finished"].includes(g.state), "No se puede cambiar el color en esta etapa.");
+          check(typeof a.color === "string" && /^#[0-9a-f]{6}$/i.test(a.color), "Elegí un color válido.");
+          const p = g.players[i], color = a.color.toLowerCase();
+          check(!g.players.some((other, j) => j !== i && other.color.toLowerCase() === color), "Ese color ya lo está usando el otro imperio.");
+          if (p.color.toLowerCase() !== color) {
+            p.color = color;
+            note(g, p.name + " cambió el color de su imperio.");
+          }
+          return;
+        }
         const alone = !!g.players[1 - i]?.withdrawn;
         if (alone) check(!["propose", "accept", "reject", "cancel", "support", "rematch"].includes(a.type), "El otro jugador abandon\xF3 la partida.");
         const p = g.players[i], w = world(g, i), r = rules(w), mine = !turn(g) || g.turn === i;

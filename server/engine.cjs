@@ -1036,6 +1036,17 @@ function abandon(g,i,disposition){
 function command(g, i, a) {
   if(a.type==='abandon')return abandon(g,i,a.disposition)
   check(!g.abandoned&&!g.players[i]?.withdrawn,'La partida fue abandonada. Creá una partida nueva.')
+  if (a.type === 'color') {
+    check(['waiting', 'active', 'finished'].includes(g.state), 'No se puede cambiar el color en esta etapa.')
+    check(typeof a.color === 'string' && /^#[0-9a-f]{6}$/i.test(a.color), 'Elegí un color válido.')
+    const p = g.players[i], color = a.color.toLowerCase()
+    check(!g.players.some((other, j) => j !== i && other.color.toLowerCase() === color), 'Ese color ya lo está usando el otro imperio.')
+    if (p.color.toLowerCase() !== color) {
+      p.color = color
+      note(g, p.name + ' cambió el color de su imperio.')
+    }
+    return
+  }
   const alone=!!g.players[1-i]?.withdrawn
   if(alone)check(!['propose','accept','reject','cancel','support','rematch'].includes(a.type),'El otro jugador abandonó la partida.')
   const p = g.players[i],

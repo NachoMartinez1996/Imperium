@@ -189,7 +189,7 @@
           save(tx, id, g, clockAt)
           return { id }
         }
-        if (i < 0 || (g.state === 'waiting' && a.type!=='abandon') || g.state==='cancelled') throw invalid('Partida no disponible.')
+        if (i < 0 || (g.state === 'waiting' && !['abandon', 'color'].includes(a.type)) || g.state==='cancelled') throw invalid('Partida no disponible.')
         // Una orden humana corresponde exactamente a la revisión que vio el jugador.
         // Un conflicto nunca vuelve a ejecutar automáticamente esa misma orden sobre otro estado.
         if (a.rev !== g.rev)

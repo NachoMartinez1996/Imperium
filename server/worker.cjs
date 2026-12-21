@@ -119,7 +119,7 @@ function service(
         reply('', id)
         return
       }
-      if (uid && (i < 0 || (g.state === 'waiting' && a.type!=='abandon') || g.state==='cancelled')) return reply('Partida no disponible.')
+      if (uid && (i < 0 || (g.state === 'waiting' && !['abandon', 'color'].includes(a.type)) || g.state==='cancelled')) return reply('Partida no disponible.')
       const now = uid ? stamp(job) : Math.floor(doc.readTime.toMillis())
       if (!uid && (nextDue(g) === null || nextDue(g) > now)) return
       // Si el servidor estuvo apagado, consumir antes las órdenes recibidas a tiempo.
