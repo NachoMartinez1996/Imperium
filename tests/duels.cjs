@@ -405,3 +405,27 @@ test('reclutamiento de más de un millón y límite numérico seguro', () => {
   g.players[0].army = Number.MAX_SAFE_INTEGER - 3
   assert.throws(() => act(g, 0, 'recruit', { n: 5 }), Invalid)
 })
+
+test('retirar ofensiva pendiente incluso fuera de turno no duplica tropas ni devuelve la acción militar', () => {
+  for (const clock of ['turn','delay']) {
+    const g=front(clock), id=g.pending[0].id, defender=g.players[1].army
+    assert.equal(g.players[0].army,300)
+    assert.throws(()=>act(g,1,'retreat',{id}),Invalid)
+    if(clock==='turn')act(g,0,'end')
+    act(g,0,'retreat',{id})
+    assert.equal(g.pending.length,0)
+    assert.equal(g.players[0].army,500)
+    assert.equal(g.players[1].army,defender)
+    assert.equal(g.players[0].stats.attacks,1)
+    assert.throws(()=>act(g,0,'retreat',{id}),Invalid)
+    if(clock==='delay') {
+      assert.equal(g.used,true)
+      assert.throws(()=>act(g,0,'attack',{zone:2,n:10}),Invalid)
+      advance(g,28800000)
+      assert.equal(g.worlds[1].zones[1].owner,1)
+    }
+  }
+  const resolved=front('delay'), id=resolved.pending[0].id
+  act(resolved,1,'defend',{id,n:70,recall:0})
+  assert.throws(()=>act(resolved,0,'retreat',{id}),Invalid)
+})

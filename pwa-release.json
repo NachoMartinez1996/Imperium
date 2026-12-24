@@ -1,1 +1,1 @@
-{"version":"3.4.3","notes":"El reclutamiento multijugador admite hasta 1.000 millones por operación, según las monedas disponibles; Máx. calcula el saldo real. Conserva el límite de trabajadores y las partidas."}
+{"version":"3.4.4","notes":"Retirada voluntaria de ofensivas pendientes, incluso fuera de turno: recuperás los soldados sin combate, pero la acción militar cuenta como utilizada. Confirmación obligatoria y sincronización segura."}

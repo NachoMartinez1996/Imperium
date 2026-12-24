@@ -843,7 +843,7 @@
               (a.due ? 'Vence el ' + date(a.due) : 'Durante el turno del defensor') +
               '</p>' +
               (own
-                ? ''
+                ? btn('Retirar ofensiva y recuperar '+fmt(a.n)+' soldados', 'retreat', a.id, false, 'wide')
                 : form(
                     'defend',
                     `<input type="hidden" name="id" value="${a.id}">` +
@@ -1145,6 +1145,15 @@
           return drawMP()
         case 'support':
           return send({ type, zone: selected, n: +query('[data-form=attack] [name=n]').value })
+        case 'retreat': {
+          const expedition=v?.pending?.find(x=>x.id===+value&&x.from===v.i)
+          if(!expedition)return message('La ofensiva ya no está pendiente.')
+          if(dialog.open)return
+          const id=match,zone=esc(v.world.zones[expedition.zone]?.name||'territorio enemigo')
+          modal('<h2>¿Retirar la ofensiva?</h2><p>Vas a recuperar <b>'+fmt(expedition.n)+' soldados</b> enviados a <b>'+zone+'</b> sin combatir. El territorio enemigo no sufrirá bajas y la acción militar seguirá consumida.</p><p>Solo podés retirarlos mientras el defensor no haya resuelto la batalla y el plazo no haya vencido.</p><button class="primary" id="confirmRetreat">Confirmar retirada</button>','Mantener ofensiva')
+          $('#confirmRetreat').onclick=()=>{dialog.close();if(match!==id)return;send({type:'retreat',id:expedition.id})}
+          return
+        }
         case 'policy':
           return send({ type, policy: query('[name=policy]').value })
         case 'auto':

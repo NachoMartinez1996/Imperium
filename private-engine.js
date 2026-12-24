@@ -1274,6 +1274,15 @@ var ImperiumEngine = (() => {
           case "policy":
             p.policy = one(a.policy, ["army", "all", "evacuate"]);
             break;
+          case "retreat": {
+            const pending = g.pending.find((x) => x.id === a.id && x.from === i);
+            check(pending, "La ofensiva ya no está pendiente. No se pueden retirar tropas tras una batalla.");
+            check(Number.isSafeInteger(p.army + pending.n), "La devolución supera el límite numérico seguro.");
+            g.pending = g.pending.filter((x) => x.id !== pending.id);
+            p.army += pending.n;
+            note(g, p.name + " retiró la ofensiva de " + w.zones[pending.zone].name + ". Regresaron " + pending.n + " soldados sin combatir.", "attack");
+            break;
+          }
           default:
             check(mine, "Esper\xE1 tu turno.");
             check(
