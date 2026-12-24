@@ -1148,8 +1148,9 @@ function command(g, i, a) {
           break
         }
         case 'recruit': {
-          const n = num(a.n, 1, 1000000),
+          const n = num(a.n, 1, 1000000000),
             price = n * economy(g, i).unit
+          check(Number.isSafeInteger(price) && Number.isSafeInteger(p.army + n), 'El reclutamiento supera el límite numérico seguro.')
           pay(p, price)
           p.army += n
           note(g, p.name + (g.o.fog===true?' reclutó nuevas tropas.':' reclutó '+n+' soldados por '+price+'.'), 'economy')

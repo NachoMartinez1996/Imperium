@@ -8,6 +8,8 @@ Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" par
 
 ## Campañas individuales
 
+**Novedad de 3.4.3.** El reclutamiento multijugador permite hasta 1.000 millones de soldados por orden, limitado por el saldo real y la seguridad numérica. «Máx.» utiliza los recursos disponibles. El tope de un millón de trabajadores es independiente.
+
 **Novedad de 3.4.0.** Las campañas individuales y multijugador comparten mapa ampliable, navegación, recursos, tarjetas de propiedades, academia, reclutamiento, objetivos y estadísticas. Se conservan los controles propios de cada modalidad.
 
 **Novedad de 3.3.0.** Al abandonar un duelo, elegí entre vaciar tus territorios o conservar su infraestructura y dejar una guarnición en la capital. El otro jugador puede continuar conquistando, o completar la Odisea por su cuenta.

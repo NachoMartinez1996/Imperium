@@ -619,7 +619,7 @@
       '<div class="propertyButtons">'+btn('Retirar','recall')+btn('Asignar','work')+
       btn('Todos en armas','recallAll','',!mine||!p.work)+btn('Todos a trabajar','workAll','',!mine||!p.army)+'</div>'+
       '<p id="mpAmountHelp"></p></article>'+
-      '<article>'+campaignRecruitment({unit:e.unit,labelFor:'mpUnits',input:'<input id="mpUnits" type="number" inputmode="numeric" name="units" min="1" max="1000000" value="10" required>',presets:btn('100','setUnits',100)+btn('500','setUnits',500)+btn('Máx.','setUnits','max'),action:btn('Reclutar','recruit','',!mine,'primary wide'),helpId:'mpRecruitHelp'})+'</article>'+
+      '<article>'+campaignRecruitment({unit:e.unit,labelFor:'mpUnits',input:'<input id="mpUnits" type="number" inputmode="numeric" name="units" min="1" max="1000000000" value="10" required>',presets:btn('100','setUnits',100)+btn('500','setUnits',500)+btn('Máx.','setUnits','max'),action:btn('Reclutar','recruit','',!mine,'primary wide'),helpId:'mpRecruitHelp'})+'</article>'+
       '</section>'+
       card(
         'Defensa automática',
@@ -974,7 +974,7 @@
     const n=Number(query('[name=mobilize]').value),r=Number(query('[name=units]').value)
     const valid=x=>Number.isSafeInteger(x)&&x>0
     const assign=Math.min(p.army,1000000-p.work)
-    const affordable=Math.min(1000000,Math.floor(p.money/e.unit))
+    const affordable=Math.max(0,Math.min(1000000000,Math.floor(p.money/e.unit),Number.MAX_SAFE_INTEGER-p.army))
     for(const [action,label,max] of [['work','Asignar',assign],['recall','Retirar',p.work]]){
       const b=query('[data-act='+action+']')
       b.disabled=!mine||!valid(n)||n>max
@@ -982,9 +982,9 @@
     }
     query('[data-act=workAll]').disabled=!mine||!p.army||p.army>assign
     const recruit=query('[data-act=recruit]')
-    recruit.disabled=!mine||!valid(r)||r>affordable
+    recruit.disabled=!mine||!valid(r)||r>affordable||!Number.isSafeInteger(r*e.unit)
     recruit.textContent=valid(r)?'Reclutar '+fmt(r)+' · '+fmt(r*e.unit)+' monedas':'Reclutar'
-    query('#mpRecruitHelp').textContent='Podés reclutar hasta '+fmt(affordable)+' soldados con tu saldo confirmado.'
+    query('#mpRecruitHelp').textContent='Podés reclutar hasta '+fmt(affordable)+' soldados en una operación con tu saldo confirmado.'
     query('#mpAmountHelp').textContent='Podés asignar hasta '+fmt(assign)+' y retirar hasta '+fmt(p.work)+'.'
   }
   root.addEventListener('input',e=>{
@@ -1150,7 +1150,7 @@
         case 'auto':
           return send({ type, enabled: !v.p.auto })
         case 'setUnits':
-          query('[name=units]').value=value==='max'?Math.max(1,Math.min(1000000,Math.floor(v.p.money/v.e.unit))):+value
+          query('[name=units]').value=value==='max'?Math.max(1,Math.min(1000000000,Math.floor(v.p.money/v.e.unit),Number.MAX_SAFE_INTEGER-v.p.army)):+value
           updateMPForces()
           return
         case 'recallAll':

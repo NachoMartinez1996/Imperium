@@ -392,3 +392,16 @@ test('agregar logros entre dispositivos es idempotente y conserva la primera fec
   assert.deepEqual(result.army, { value: 1000, at: 400 })
   assert.deepEqual(result.trader, { value: 7, at: null })
 })
+
+test('reclutamiento de más de un millón y límite numérico seguro', () => {
+  const g = game('turn')
+  g.players[0].money = 100000000
+  const unit = economy(g, 0).unit
+  act(g, 0, 'recruit', { n: 2000000 })
+  assert.equal(g.players[0].army, 2000100)
+  assert.equal(g.players[0].money, 100000000 - 2000000 * unit)
+  assert.throws(() => act(g, 0, 'recruit', { n: 1000000001 }), Invalid)
+  g.players[0].money = Number.MAX_SAFE_INTEGER
+  g.players[0].army = Number.MAX_SAFE_INTEGER - 3
+  assert.throws(() => act(g, 0, 'recruit', { n: 5 }), Invalid)
+})

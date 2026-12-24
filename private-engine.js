@@ -1318,7 +1318,8 @@ var ImperiumEngine = (() => {
                 break;
               }
               case "recruit": {
-                const n = num(a.n, 1, 1e6), price = n * economy(g, i).unit;
+                const n = num(a.n, 1, 1e9), price = n * economy(g, i).unit;
+                check(Number.isSafeInteger(price) && Number.isSafeInteger(p.army + n), 'El reclutamiento supera el límite numérico seguro.');
                 pay(p, price);
                 p.army += n;
                 note(g, p.name + (g.o.fog === true ? " reclut\xF3 nuevas tropas." : " reclut\xF3 " + n + " soldados por " + price + "."), "economy");
