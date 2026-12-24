@@ -176,3 +176,7 @@ Ejecutá `python tools/release.py` y `node tests/imperium.cjs` con Playwright y 
 
 - Revisar las voces reales, el comportamiento al suspender la aplicación y la instalación en Android y en iOS.
 - Contrastar los precios del transbordador con tiempos reales de ahorro de jugadores que elijan estrategias militares o económicas. El reloj acelerado permite probar las cuentas y las reglas.
+
+## 24/12/2026 · 3.4.2
+- Migración al pie fijo de PWA-Standards 1.6: versión, compartir y búsqueda manual; preferencias, instalación, contacto y diagnóstico sin conexión en un diálogo independiente. Se reutilizan los controles anteriores y se reserva la altura real del pie.
+- Pruebas: revisión de estructura y versión; verificar CI y comprobación visual en navegador antes de certificar. No modificado el almacenamiento ni el motor.
