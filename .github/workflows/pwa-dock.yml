@@ -1,0 +1,23 @@
+name: Control del pie fijo PWA
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'pwa-release.json'
+      - 'tests/pwa-dock.mjs'
+      - '.github/workflows/pwa-dock.yml'
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.61.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/imperium-http.log 2>&1 &
+          node tests/pwa-dock.mjs
