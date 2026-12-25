@@ -639,7 +639,7 @@
         })
         vault.setItem('push.token', token)
       }
-      pushStatus = 'Avisos con árbitro activos en este equipo.'
+      pushStatus = 'Avisos push activos en este equipo. La entrega depende de que el servicio de notificaciones esté conectado.'
     }
     if (panel.open) details()
   }
