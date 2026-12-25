@@ -203,6 +203,7 @@ function service(
       process.exit(1)
     }
     const off3 = notifications.listen(db, send)
+    const off4 = notifications.listenPrivate(db, send)
     const off1 = db
       .collection('mpOrders')
       .where('pending', '==', true)
@@ -226,6 +227,7 @@ function service(
       off1()
       off2()
       off3()
+      off4()
       clearInterval(interval)
     }
   }
