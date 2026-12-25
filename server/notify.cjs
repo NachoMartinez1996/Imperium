@@ -53,7 +53,7 @@ function privateEvents(previous, current) {
   if (!previous || !current) return []
   const events = []
   const started = previous.state !== 'active' && current.state === 'active'
-  if (current.state === 'active' && (started || previous.turn !== current.turn || previous.round !== current.round)) {
+  if (current.state === 'active' && current.o?.clock === 'turn' && (started || previous.turn !== current.turn || previous.round !== current.round)) {
     const uid = current.users?.[current.turn]
     if (uid) events.push({ uid, type: 'turn' })
   }
