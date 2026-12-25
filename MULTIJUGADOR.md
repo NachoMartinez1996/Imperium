@@ -117,7 +117,8 @@ Para avisos del sistema con la aplicación cerrada en partidas con árbitro, con
 | `privateGames/{id}` | Estado compartido de confianza, miembros fijos, revisión consecutiva y hora de Firebase. |
 | `privateGames/{id}/history/{rev}` | Historial inmutable, confirmado en la misma transacción. |
 | `privateClock/{uid}` | Hora de Firestore para calcular plazos. |
-| `privateQuota/{uid}` | Límite de 20 invitaciones en 24 horas por cuenta. |\n| `privateNotices/{event}` | Deduplicación de avisos push genéricos de partidas privadas. Solo el servicio externo. |
+| `privateQuota/{uid}` | Límite de 20 invitaciones en 24 horas por cuenta. |
+| `privateNotices/{event}` | Deduplicación de avisos push genéricos de partidas privadas. Solo el servicio externo. |
 | `mpOrders/{uid}` | Un único buzón por cuenta. El jugador envía una intención con secuencia creciente y hora de Firestore. El servidor confirma o explica el rechazo. |
 | `mpGames/{id}` | Estado privado del árbitro con versión, jugadores, economía, tropas, cartas y plazos. |
 | `mpTimers/{id}` | Próximo vencimiento. El árbitro escucha los cambios y programa los cálculos. |
