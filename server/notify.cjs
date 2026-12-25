@@ -127,4 +127,4 @@ function listenPrivate(db, send) {
     (e) => console.warn('No se reciben cambios de partidas privadas', e.code),
   )
 }
-module.exports = { queueTurn, listen, listenPrivate, privateEvents }
+module.exports = { queueTurn, listen, deliver, listenPrivate, privateEvents }
