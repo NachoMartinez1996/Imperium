@@ -50,15 +50,15 @@ function listen(db, send) {
   )
 }
 function privateEvents(previous, current) {
-  if (!previous || !current || current.state !== 'active') return []
+  if (!previous || !current) return []
   const events = []
-  const started = previous.state !== 'active'
-  if (started || previous.turn !== current.turn || previous.round !== current.round) {
+  const started = previous.state !== 'active' && current.state === 'active'
+  if (current.state === 'active' && (started || previous.turn !== current.turn || previous.round !== current.round)) {
     const uid = current.users?.[current.turn]
     if (uid) events.push({ uid, type: 'turn' })
   }
   const oldPending = new Set((previous.pending || []).map((x) => x.id))
-  for (const battle of current.pending || []) {
+  for (const battle of current.state === 'active' ? current.pending || [] : []) {
     if (oldPending.has(battle.id)) continue
     const uid = current.users?.[battle.to]
     if (uid) events.push({ uid, type: 'defense', extra: battle.id })
