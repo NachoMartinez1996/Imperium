@@ -1,1 +1,1 @@
-{"version":"3.4.4","notes":"Retirada voluntaria de ofensivas pendientes, incluso fuera de turno: recuperás los soldados sin combate, pero la acción militar cuenta como utilizada. Confirmación obligatoria y sincronización segura."}
+{"version":"3.4.5","notes":"Avisos push de turnos, defensas pendientes y resultados de batalla en partidas privadas cuando el servicio externo está conectado."}

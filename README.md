@@ -8,6 +8,8 @@ Podés jugar en solitario contra la computadora o elegir "Duelo de imperios" par
 
 ## Campañas individuales
 
+**Novedad de 3.4.5.** Los avisos push pueden informar cambios de turno, defensas pendientes y batallas resueltas en partidas privadas cuando el servicio externo de notificaciones está conectado. No incluyen datos de la partida y no alteran su funcionamiento.
+
 **Novedad de 3.4.4.** Las ofensivas contra jugadores pueden retirarse mientras estén pendientes, incluso fuera de turno. Los soldados regresan sin combatir, pero el ataque sigue consumiendo la acción militar. La retirada se confirma y se sincroniza atómicamente, sin afectar batallas resueltas.
 
 

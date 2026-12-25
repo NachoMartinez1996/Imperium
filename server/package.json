@@ -1,13 +1,13 @@
 {
   "name": "imperium-arbitro",
-  "version": "3.4.4",
+  "version": "3.4.5",
   "private": true,
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "start": "node worker.cjs",
-    "test": "node --test ../tests/duels.cjs ../tests/power.cjs",
+    "test": "node --test ../tests/duels.cjs ../tests/power.cjs ../tests/notifications.cjs",
     "integration": "node integration.cjs",
     "integration:private": "node private-test.cjs",
     "build:private": "node ../tools/build-private.cjs"

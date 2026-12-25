@@ -1,7 +1,31 @@
-// Los avisos se ponen en cola en la misma transacción que concede el turno.
+// Avisos push para partidas con árbitro y partidas privadas.
+// El contenido de las notificaciones nunca incluye códigos, tropas ni datos de la partida.
+const { createHash } = require('node:crypto')
+
+function deviceTokens(db, uid) {
+  return db.collection('mpUsers').doc(uid).collection('devices').limit(5)
+}
+async function deliver(db, ref, send, type = 'turn') {
+  const tokens = await db.runTransaction(async (tx) => {
+    const job = (await tx.get(ref)).data()
+    if (!job) return []
+    const devices = await tx.get(deviceTokens(db, job.uid))
+    const blocked = (await tx.get(db.doc('mpAccess/' + job.uid))).data()?.enabled === false
+    tx.delete(ref)
+    return blocked ? [] : [...new Set(devices.docs.map((d) => d.data().token).filter(Boolean))]
+  })
+  if (!tokens.length) return
+  const data = type === 'turn' ? { imperiumTurn: '1' } : { imperiumEvent: type }
+  const batch = await send({
+    tokens,
+    data,
+    webpush: { headers: { TTL: '3600' } },
+  })
+  if (batch.failureCount) console.warn('Avisos sin entregar', batch.failureCount)
+}
 function queueTurn(tx, db, id, g) {
   const ref = db.collection('mpNotices').doc(id)
-  if (g.state !== 'active' || g.o.clock !== 'turn' || g.players.some(p=>p.withdrawn)) {
+  if (g.state !== 'active' || g.o.clock !== 'turn' || g.players.some((p) => p.withdrawn)) {
     if (g.turnNotice) {
       tx.delete(ref)
       delete g.turnNotice
@@ -13,32 +37,92 @@ function queueTurn(tx, db, id, g) {
   g.turnNotice = ticket
   tx.set(ref, { uid: g.users[g.turn], ticket, at: g.at })
 }
-async function deliver(db, ref, send) {
-  // Una sola instancia reclama el aviso. La fuente permanente sigue siendo la partida.
-  const tokens = await db.runTransaction(async (tx) => {
-    const job = (await tx.get(ref)).data()
-    if (!job) return []
-    const devices = await tx.get(db.collection('mpUsers').doc(job.uid).collection('devices').limit(5))
-    const blocked = (await tx.get(db.doc('mpAccess/' + job.uid))).data()?.enabled === false
-    tx.delete(ref)
-    return blocked ? [] : [...new Set(devices.docs.map((d) => d.data().token))]
-  })
-  if (!tokens.length) return
-  const message = { tokens, data: { imperiumTurn: '1' }, webpush: { headers: { TTL: '3600' } } }
-  const batch = await send(message)
-  if (batch.failureCount) console.warn('Avisos de turno sin entregar', batch.failureCount)
-}
 function listen(db, send) {
   return db.collection('mpNotices').onSnapshot(
     (s) => {
       for (const c of s.docChanges())
-        if (c.type !== 'removed') {
-          deliver(db, c.doc.ref, send).catch((e) =>
+        if (c.type !== 'removed')
+          deliver(db, c.doc.ref, send, 'turn').catch((e) =>
             console.warn('Aviso de turno pendiente o no entregado', e.code),
           )
-        }
     },
     (e) => console.warn('No se reciben avisos de turno', e.code),
   )
 }
-module.exports = { queueTurn, listen, deliver }
+function privateEvents(previous, current) {
+  if (!previous || !current) return []
+  const events = []
+  const started = previous.state !== 'active' && current.state === 'active'
+  if (current.state === 'active' && current.o?.clock === 'turn' && (started || previous.turn !== current.turn || previous.round !== current.round)) {
+    const uid = current.users?.[current.turn]
+    if (uid) events.push({ uid, type: 'turn' })
+  }
+  const oldPending = new Set((previous.pending || []).map((x) => x.id))
+  for (const battle of current.state === 'active' ? current.pending || [] : []) {
+    if (oldPending.has(battle.id)) continue
+    const uid = current.users?.[battle.to]
+    if (uid) events.push({ uid, type: 'defense', extra: battle.id })
+  }
+  const oldLogs = new Set((previous.log || []).map((x) => x.id))
+  for (const entry of current.log || []) {
+    if (entry.type !== 'battle' || oldLogs.has(entry.id)) continue
+    for (const uid of current.users || []) events.push({ uid, type: 'battle', extra: entry.id })
+  }
+  return events
+}
+async function queuePrivateEvent(db, gameId, rev, event, send) {
+  const key = createHash('sha256')
+    .update([gameId, rev, event.type, event.uid, event.extra ?? ''].join(':'))
+    .digest('hex')
+  // Un único documento por partida conserva una ventana acotada de claves ya notificadas.
+  const ref = db.collection('privateNotices').doc(gameId)
+  const fresh = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const recent = snap.data()?.recent || []
+    if (recent.includes(key)) return false
+    tx.set(ref, { recent: [...recent, key].slice(-1000), at: new Date() })
+    return true
+  })
+  if (!fresh) return
+  const devices = await deviceTokens(db, event.uid).get()
+  const blocked = (await db.doc('mpAccess/' + event.uid).get()).data()?.enabled === false
+  const tokens = blocked
+    ? []
+    : [...new Set(devices.docs.map((d) => d.data().token).filter(Boolean))]
+  if (!tokens.length) return
+  const batch = await send({
+    tokens,
+    data: { imperiumEvent: event.type },
+    webpush: { headers: { TTL: '3600' } },
+  })
+  if (batch.failureCount) console.warn('Avisos privados sin entregar', batch.failureCount)
+}
+function listenPrivate(db, send) {
+  const previous = new Map()
+  return db.collection('privateGames').onSnapshot(
+    (snapshot) => {
+      for (const change of snapshot.docChanges()) {
+        if (change.type === 'removed') {
+          previous.delete(change.doc.id)
+          continue
+        }
+        let current
+        try {
+          current = JSON.parse(change.doc.data().state)
+        } catch {
+          continue
+        }
+        const old = previous.get(change.doc.id)
+        previous.set(change.doc.id, current)
+        // La primera lectura establece una línea de base y nunca despierta partidas antiguas.
+        if (!old || change.type !== 'modified') continue
+        for (const event of privateEvents(old, current))
+          queuePrivateEvent(db, change.doc.id, current.rev, event, send).catch((e) =>
+            console.warn('No se pudo entregar un aviso de partida privada', e.code || e.message),
+          )
+      }
+    },
+    (e) => console.warn('No se reciben cambios de partidas privadas', e.code),
+  )
+}
+module.exports = { queueTurn, listen, deliver, listenPrivate, privateEvents }
