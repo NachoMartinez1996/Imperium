@@ -70,34 +70,32 @@ function privateEvents(previous, current) {
   }
   return events
 }
-async function deliverPrivate(db, ref, send, type) {
-  const tokens = await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref)
-    const job = snap.data()
-    if (!job || job.sent) return []
-    const devices = await tx.get(deviceTokens(db, job.uid))
-    const blocked = (await tx.get(db.doc('mpAccess/' + job.uid))).data()?.enabled === false
-    tx.update(ref, { sent: true })
-    return blocked ? [] : [...new Set(devices.docs.map((d) => d.data().token).filter(Boolean))]
-  })
-  if (!tokens.length) return
-  const batch = await send({
-    tokens,
-    data: { imperiumEvent: type },
-    webpush: { headers: { TTL: '3600' } },
-  })
-  if (batch.failureCount) console.warn('Avisos privados sin entregar', batch.failureCount)
-}
 async function queuePrivateEvent(db, gameId, rev, event, send) {
   const key = createHash('sha256')
     .update([gameId, rev, event.type, event.uid, event.extra ?? ''].join(':'))
     .digest('hex')
-  const ref = db.collection('privateNotices').doc(key)
-  await db.runTransaction(async (tx) => {
-    if (!(await tx.get(ref)).exists)
-      tx.create(ref, { uid: event.uid, type: event.type, at: new Date(), sent: false })
+  // Un único documento por partida conserva una ventana acotada de claves ya notificadas.
+  const ref = db.collection('privateNotices').doc(gameId)
+  const fresh = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const recent = snap.data()?.recent || []
+    if (recent.includes(key)) return false
+    tx.set(ref, { recent: [...recent, key].slice(-1000), at: new Date() })
+    return true
   })
-  await deliverPrivate(db, ref, send, event.type)
+  if (!fresh) return
+  const devices = await deviceTokens(db, event.uid).get()
+  const blocked = (await db.doc('mpAccess/' + event.uid).get()).data()?.enabled === false
+  const tokens = blocked
+    ? []
+    : [...new Set(devices.docs.map((d) => d.data().token).filter(Boolean))]
+  if (!tokens.length) return
+  const batch = await send({
+    tokens,
+    data: { imperiumEvent: event.type },
+    webpush: { headers: { TTL: '3600' } },
+  })
+  if (batch.failureCount) console.warn('Avisos privados sin entregar', batch.failureCount)
 }
 function listenPrivate(db, send) {
   const previous = new Map()
