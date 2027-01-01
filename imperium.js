@@ -316,6 +316,18 @@ function openTab(i){
 function missionBar(){
   return '<div class="missionBar"><button onclick="mission()" id="objectives">Objetivos'+(eligible()?' ✓':'')+'</button><button onclick="showStory()" class="journal">Bitácora</button><button onclick="report()">Estadísticas</button><button onclick="showAwards()">Logros</button></div>'
 }
+function escapeMovement(value){
+  return String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
+}
+function movementPanel(){
+  const entries=s.journal??s.log.map(text=>({at:s.last,text}))
+  return '<small>Registro de esta campaña</small><h2>Movimientos</h2>'+
+    (entries.length?entries.map(e=>'<article><small>'+new Date(e.at||s.last||Date.now()).toLocaleString('es-AR',{hour12:false})+'</small><p>'+escapeMovement(e.text)+'</p></article>').join(''):'<p>Todavía no hay movimientos registrados.</p>')
+}
+function showMoves(){
+  if(!s)return
+  modal(movementPanel())
+}
 function victoryBar(){
   if(!victory(s))return ''
   const label=transit(s)?(s.shuttle?'Despegar':'Ver viaje'):'Resultado'
@@ -328,7 +340,7 @@ function resultPanel(){
   const caption=won&&s.mode===3&&!next?'¡Odisea completada!':'¡'+ending(s)+'!'
   return campaignResult({won,title:caption,header:'<div class="row"><small>'+stageText(s)+' · '+difficulty(s)+'</small><b>'+held(s)+'/15</b></div>',body:'<p>'+text+(won&&!next&&s.mode===3?' Ganaste los 40 mundos.</p><p>'+epilogue:'')+'</p><div class="summary">'+details+'</div>'+
     (won?'<button id="keepPlaying" class="wide '+(next?'':'primary')+'" onclick="keepPlaying()">Seguir jugando en '+planet(s)+'</button>':'')+launchPanel()})+
-    '<div class="missionBar"><button onclick="showStory()">Bitácora</button><button onclick="report()">Estadísticas</button><button onclick="showAwards()">Logros</button></div>'+
+    '<div class="missionBar"><button onclick="showMoves()">Movimientos</button><button onclick="showStory()">Bitácora</button><button onclick="report()">Estadísticas</button><button onclick="showAwards()">Logros</button></div>'+
     '<div class="finalMap">'+map()+'</div><section class="box report"><small>Últimos informes</small>'+s.log.map(line=>'<article>'+line+'</article>').join('')+
     '<button class="primary" onclick="home()">Volver a mis campañas</button></section>'
 }
@@ -342,14 +354,14 @@ let z=s.zones[sel],a=army(),old=$('.map')?.scrollLeft||0
 main.innerHTML=`${campaignResources({money:s.money,army:a,workers:s.workers,income:produces(s)?'+'+fmt(rate()):'—',incomeLabel:'Por min',territories:count(1)})}${powerStatus(powerTotals())}${activityView()}${s.end?resultPanel():`
 ${victoryBar()}
 ${tab===0?map():''}
-${campaignNav(['Mapa','Ejército','Propiedades'].map((label,i)=>({label,icon:['🌐','⚔️','🏙️'][i],attr:'onclick="openTab('+i+')"',active:tab===i})))}
+${campaignNav(['Mapa','Ejército','Propiedades','Movimientos'].map((label,i)=>({label,icon:['🌐','⚔️','🏙️','📜'][i],attr:'onclick="openTab('+i+')"',active:tab===i})))}
 ${missionBar()}
 ${s.invasion?threat():''}
 <section class="box" id="panel">${tab===0?`<div class="row"><small>${['Independiente','Tu territorio','Custodia · IA'][z.owner]}</small><select aria-label="Sector" onchange="sel=+this.value;draw()">${s.zones.map((q,i)=>`<option value="${i}" ${i===sel?'selected':''}>${q.name} · ${q.owner===1?'◆':q.d}</option>`).join('')}</select></div>
 ${z.owner===1?`<h2>${z.name}</h2><p>${z.props.length} de ${ImperiumPower.plots(z)} terrenos ocupados</p><button class="primary" onclick="openTab(2)">Gestionar propiedades</button>`:`<h2>${fmt(a)} contra ${fmt(z.d)}</h2><p>${s.invasion?'Resolvé primero la defensa pendiente.':!near(z)?'Conquistá primero un sector conectado por una ruta.':forecast(a,z.d)}</p><button class="primary" ${!a||!near(z)||s.invasion?'disabled':''} onclick="attack()">${z.d?"Atacar":"Ocupar"} ${z.name}</button>`}
 <div class="localNote"><div class="row"><small>Historia de ${z.name}</small><button class="storyButton" onclick="showStory()">Bitácora</button></div><p>${sectorStory(s,sel)}</p></div>
 ${count(2)&&!s.invasion?'<button class="wide" id="waitTurn" onclick="waitTurn()">Pasar turno · Dejar avanzar a la IA</button>':''}
-<p>Últimos informes</p>${s.log.map(l=>'<article>'+l+'</article>').join('')}`:tab===1?troops():estate()}</section>`}<button class="wide sale" onclick="abandonCampaign()">Abandonar campaña</button>`
+<p>Últimos informes</p>${s.log.map(l=>'<article>'+l+'</article>').join('')}`:tab===1?troops():tab===2?estate():movementPanel()}</section>`}<button class="wide sale" onclick="abandonCampaign()">Abandonar campaña</button>`
 fitStats()
 if(s.end)radio.setGame?.(false)
 updateFunding()
