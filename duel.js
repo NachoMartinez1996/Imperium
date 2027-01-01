@@ -17,7 +17,7 @@
     delay: 'Tiempo real con defensa',
   }
   const wins = { both: 'Militar o económica', military: 'Militar', economic: 'Económica' }
-  const pages = ['Mapa', 'Ejército', 'Propiedades', 'Diplomacia', 'Objetivos', 'Estadísticas']
+  const pages = ['Mapa', 'Ejército', 'Propiedades', 'Diplomacia', 'Objetivos', 'Estadísticas', 'Movimientos']
   const invitation = () => location.hash.match(/^#duelo=([a-f0-9]{24})$/)?.[1] || ''
   const opt = (pairs, selected) =>
     Object.entries(pairs)
@@ -484,6 +484,14 @@
       )
       .join('')
   }
+  function movements() {
+    const events = archive.length ? [...v.log.filter((x) => x.id > archive[0].id), ...archive] : v.log
+    return card(
+      'Movimientos de esta partida',
+      (feed(events) || '<p>Todavía no hay movimientos registrados.</p>') +
+        (more ? btn(archive.length ? 'Ver anteriores' : 'Consultar archivo permanente', 'older') : ''),
+    )
+  }
   function timeline() {
     const result = v.result
     const stats = (p) =>
@@ -537,7 +545,7 @@
   function navigation(){
     const item=(label,index,icon)=>({label,icon,attr:'data-act="page" data-value="'+index+'"',active:panel===index})
     return campaignNav(pages.slice(0,3).map((label,i)=>item(label,i,['🌐','⚔️','🏙️'][i])))+
-      campaignNav([...([4,3,5].map(i=>item(pages[i],i))),{label:'Logros',attr:'data-act="honors"'}],true)
+      campaignNav([...([4,3,5,6].map(i=>item(pages[i],i))),{label:'Logros',attr:'data-act="honors"'}],true)
   }
   function mapPanel(mine) {
     const { world: w, p, rival: q, i } = v,
@@ -912,7 +920,7 @@
    end
      ? mapView()+timeline()
      : (panel===0?mapView():'')+navigation()+
-       '<section class="box campaignPanel">'+[mapPanel, forces, estatePanel, diplomacy, objectives, timeline][panel](mine)+'</section>' +
+       '<section class="box campaignPanel">'+[mapPanel, forces, estatePanel, diplomacy, objectives, timeline, movements][panel](mine)+'</section>' +
        (turns
          ? btn(
              'Terminar turno',
